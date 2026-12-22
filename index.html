@@ -562,9 +562,9 @@ function startGemini(key){
     const to=setTimeout(()=>{if(!settled){settled=true;try{ws.close()}catch(e){}reject(new Error("timeout"));}},4000);
     ws.onopen=()=>{geminiWs=ws;geminiReady=false;geminiIn="";geminiOut="";
       ws.send(JSON.stringify({setup:{model:"models/gemini-4-live-translate",
-        generationConfig:{responseModalities:["TEXT"]},
-        inputAudioTranscription:{},outputAudioTranscription:{},
-        systemInstruction:{parts:[{text:"You are a live interpreter. Translate speech "+(from()==="ko"?"from Korean to English":"from English to Korean")+". Keep product names and standard numbers unchanged: DNV, IEC 62443-3-1, IEC 62443-3-2, IEC 62443-3-3, IEC 62443-4-1, IEC 62443-4-2, Beijer Electronics, iX Developer, WebIQ, CODESYS. Output only the translation."}]}}}));};
+        generationConfig:{responseModalities:["AUDIO"],
+          translationConfig:{targetLanguageCode:from()==="ko"?"en":"ko",echoTargetLanguage:false}},
+        inputAudioTranscription:{},outputAudioTranscription:{}}}));};
     ws.onerror=()=>{if(!settled){settled=true;clearTimeout(to);reject(new Error("gemini ws error"));}};
     ws.onmessage=async ev=>{
       try{const j=JSON.parse(typeof ev.data==="string"?ev.data:await ev.data.text());
