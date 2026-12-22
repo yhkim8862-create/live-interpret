@@ -349,7 +349,7 @@ const EXTRA=[
       ];
 
 const TERMS=EXTRA.concat(typeof BUILTIN!=="undefined"?BUILTIN:[]);
-let running=false,recognition=null,stream=null,audioCtx=null,analyser=null,peer=null,conns=[],hostConn=null,room="",startedAt=0,reconnectTimer=null,geminiWs=null,history=[],lectureFont=40;
+let running=false,recognition=null,stream=null,audioCtx=null,analyser=null,audioSource=null,audioProcessor=null,peer=null,conns=[],hostConn=null,room="",startedAt=0,reconnectTimer=null,geminiWs=null,geminiReady=false,geminiIn="",geminiOut="",history=[],lectureFont=40;
 const dirsFor=v=>v==="ko-en"?{from:"ko",to:"en",rec:"ko-KR",tts:"en-US",label:"한국어 → English"}:{from:"en",to:"ko",rec:"en-US",tts:"ko-KR",label:"English → 한국어"};
 const dirs=()=>dirsFor($("dir").value);
 const myName=()=>($("myName").value.trim()||"나");
@@ -408,36 +408,71 @@ async function listMics(){try{const s=await navigator.mediaDevices.getUserMedia(
   const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput");
   $("mic").innerHTML='<option value="">기본 마이크</option>'+devs.map((d,i)=>'<option value="'+d.deviceId+'">'+(d.label||"마이크 "+(i+1))+"</option>").join("");
  }catch(e){status("마이크 권한이 필요합니다");}}
+function sendGeminiAudio(input){
+  if(!geminiWs||geminiWs.readyState!==1||!geminiReady)return;
+  const ratio=audioCtx.sampleRate/16000,outLen=Math.floor(input.length/ratio);
+  const pcm=new Int16Array(outLen);
+  for(let i=0;i<outLen;i++){let sum=0;const a=Math.floor(i*ratio),b=Math.max(a+1,Math.floor((i+1)*ratio));
+    for(let j=a;j<b&&j<input.length;j++)sum+=input[j];
+    const v=Math.max(-1,Math.min(1,sum/(b-a)));pcm[i]=v<0?v*0x8000:v*0x7fff;}
+  const bytes=new Uint8Array(pcm.buffer);let bin="";
+  for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
+  try{geminiWs.send(JSON.stringify({realtimeInput:{audio:{data:btoa(bin),mimeType:"audio/pcm;rate=16000"}}}));}catch(e){}
+}
 async function startMeter(){
   const id=$("mic").value;
-  stream=await navigator.mediaDevices.getUserMedia({audio:id?{deviceId:{exact:id}}:true});
+  stream=await navigator.mediaDevices.getUserMedia({audio:id?{deviceId:{exact:id},echoCancellation:true,noiseSuppression:true}:{echoCancellation:true,noiseSuppression:true}});
   audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==="suspended")await audioCtx.resume();
   analyser=audioCtx.createAnalyser();analyser.fftSize=256;
-  audioCtx.createMediaStreamSource(stream).connect(analyser);
+  audioSource=audioCtx.createMediaStreamSource(stream);audioSource.connect(analyser);
+  audioProcessor=audioCtx.createScriptProcessor(4096,1,1);
+  audioProcessor.onaudioprocess=e=>sendGeminiAudio(e.inputBuffer.getChannelData(0));
+  const mute=audioCtx.createGain();mute.gain.value=0;
+  audioSource.connect(audioProcessor);audioProcessor.connect(mute);mute.connect(audioCtx.destination);
   const data=new Uint8Array(analyser.frequencyBinCount);
   (function loop(){if(!running)return;analyser.getByteFrequencyData(data);
     $("level").style.width=Math.min(100,data.reduce((a,b)=>a+b,0)/data.length*1.6)+"%";requestAnimationFrame(loop);})();
 }
-/* Gemini Live Translate (best-effort; falls back automatically) */
+/* Gemini Live Translate: PCM 16kHz 음성 전송 + 입력/출력 자막 수신 */
 function startGemini(key){
   return new Promise((resolve,reject)=>{
     const url="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key="+encodeURIComponent(key);
-    let ws;try{ws=new WebSocket(url)}catch(e){return reject(e)}
-    const to=setTimeout(()=>{try{ws.close()}catch(e){}reject(new Error("timeout"))},8000);
-    ws.onopen=()=>{clearTimeout(to);geminiWs=ws;
+    let ws,settled=false;try{ws=new WebSocket(url)}catch(e){return reject(e)}
+    geminiWs=ws;geminiReady=false;geminiIn="";geminiOut="";
+    const to=setTimeout(()=>{if(!settled){settled=true;try{ws.close()}catch(e){}reject(new Error("timeout"))}},10000);
+    ws.onopen=()=>{
       ws.send(JSON.stringify({setup:{model:"models/gemini-4-live-translate",
-        generationConfig:{responseModalities:["TEXT"]},
-        systemInstruction:{parts:[{text:"You are a live interpreter. Translate speech "+($("dir").value==="ko-en"?"from Korean to English":"from English to Korean")+". Keep product names and standard numbers unchanged: DNV, IEC 62443-3-1, IEC 62443-3-2, IEC 62443-3-3, IEC 62443-4-1, IEC 62443-4-2, Beijer Electronics, iX Developer, WebIQ, CODESYS. Output only the translation."}]}}}));
-      status("Gemini Live 연결됨");resolve(ws);};
-    ws.onerror=()=>{clearTimeout(to);reject(new Error("gemini ws error"))};
+        generationConfig:{responseModalities:["AUDIO"],
+          translationConfig:{targetLanguageCode:dirs().to,echoTargetLanguage:false}},
+        inputAudioTranscription:{},outputAudioTranscription:{}}}));
+    };
+    ws.onerror=()=>{if(!settled){settled=true;clearTimeout(to);reject(new Error("gemini ws error"))}};
     ws.onmessage=async ev=>{
       try{const j=JSON.parse(typeof ev.data==="string"?ev.data:await ev.data.text());
-        const parts=j.serverContent&&j.serverContent.modelTurn&&j.serverContent.modelTurn.parts||[];
-        const txt=parts.map(p=>p.text||"").join("").trim();
-        if(txt)showCaption("",txt,!!(j.serverContent&&j.serverContent.turnComplete),{speaker:myName(),label:dirs().label,me:true});
+        if(j.setupComplete){geminiReady=true;status("Gemini Live 통역 중");
+          if(!settled){settled=true;clearTimeout(to);resolve(ws);}return;}
+        const sc=j.serverContent;if(!sc)return;
+        if(sc.inputTranscription&&sc.inputTranscription.text)geminiIn+=sc.inputTranscription.text;
+        if(sc.outputTranscription&&sc.outputTranscription.text)geminiOut+=sc.outputTranscription.text;
+        const parts=sc.modelTurn&&sc.modelTurn.parts||[];
+        const txt=parts.map(p=>p.text||"").join("");
+        if(txt&&!geminiOut)geminiOut+=txt;
+        if(sc.turnComplete){
+          if(geminiOut.trim())showCaption(geminiIn.trim(),geminiOut.trim(),true,{speaker:myName(),label:dirs().label,me:true});
+          geminiIn="";geminiOut="";
+        }else if(geminiIn||geminiOut){
+          showCaption(geminiIn.trim(),geminiOut.trim()||"…",false,{speaker:myName(),label:dirs().label,me:true});
+        }
       }catch(e){}
     };
-    ws.onclose=()=>{if(running&&geminiWs===ws){status("Gemini 재연결 중…");setTimeout(()=>{if(running)startGemini(key).catch(()=>startSpeech())},1500);}};
+    ws.onclose=()=>{
+      const wasReady=geminiReady;geminiReady=false;
+      if(geminiWs===ws)geminiWs=null;
+      if(!settled){settled=true;clearTimeout(to);reject(new Error("gemini closed"));return;}
+      if(running&&wasReady){status("Gemini 재연결 중…");
+        setTimeout(()=>{if(running)startGemini(key).catch(()=>{status("Gemini 연결 실패, 무료 모드로 전환");startSpeech();});},1500);}
+    };
   });
 }
 function startSpeech(){
@@ -471,7 +506,9 @@ async function start(){
 }
 function stop(){running=false;clearInterval(reconnectTimer);$("timer").textContent="";
   if(recognition)try{recognition.stop()}catch(e){} recognition=null;
-  if(geminiWs)try{geminiWs.close()}catch(e){} geminiWs=null;
+  if(geminiWs)try{geminiWs.close()}catch(e){} geminiWs=null;geminiReady=false;
+  if(audioProcessor)try{audioProcessor.disconnect()}catch(e){} audioProcessor=null;
+  if(audioSource)try{audioSource.disconnect()}catch(e){} audioSource=null;
   if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
   if(audioCtx)audioCtx.close();audioCtx=null;$("level").style.width="0";
   $("start").disabled=false;$("stop").disabled=true;$("convMic").textContent="● 마이크";status("종료됨");}
