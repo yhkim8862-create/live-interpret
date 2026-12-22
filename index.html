@@ -333,7 +333,7 @@ const EXTRA=[
 const TERMS=EXTRA.concat(typeof BUILTIN!=="undefined"?BUILTIN:[]);
 
 /* ── state ── */
-let running=false,recognition=null,stream=null,audioCtx=null,analyser=null,audioSource=null,audioProcessor=null;
+let running=false,starting=false,speechMode=false,recognition=null,recogFatal=false,recogRestarts=0,stream=null,audioCtx=null,analyser=null,audioSource=null,audioProcessor=null,audioSink=null,meterRaf=0;
 let peer=null,conns=[],hostConn=null,room="",startedAt=0,timerInt=null;
 let geminiWs=null,geminiReady=false,geminiIn="",geminiOut="";
 let history=[],segSeq=0,capSize=44,follow=true;
@@ -452,24 +452,78 @@ function handleInterim(text){
   },650);
 }
 
-/* ── mic ── */
-async function listMics(){try{
-  const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());
-  const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput");
-  $("mic").innerHTML='<option value="">기본 마이크</option>'+devs.map((d,i)=>'<option value="'+d.deviceId+'">'+(d.label||"마이크 "+(i+1))+"</option>").join("");
-}catch(e){status("마이크 권한 필요");}}
+/* ── mic ──
+   Key insight (mobile Chrome especially): SpeechRecognition captures the mic
+   itself. Holding a getUserMedia stream open at the same time makes it fail
+   with audio-capture / not-allowed. So: free mode = recognition only, no
+   getUserMedia at all; Gemini mode = getUserMedia only, and the stream is
+   released before falling back to recognition. */
+function micError(e){
+  if(!window.isSecureContext)return "HTTPS에서 열어주세요";
+  const n=(e&&e.name)||"";
+  if(n==="NotAllowedError"||n==="SecurityError")return "마이크 권한 차단됨 · 주소창 자물쇠에서 허용";
+  if(n==="NotFoundError"||n==="OverconstrainedError")return "마이크를 찾을 수 없음";
+  if(n==="NotReadableError"||n==="AbortError")return "마이크 사용 중 · 다른 앱 종료 후 재시도";
+  return "마이크 열기 실패"+(n?" ("+n+")":"");
+}
+/* enumerate only — never prompt for permission on page load */
+async function listMics(request){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices)return;
+  try{
+    let devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput");
+    if(request&&!running&&devs.length&&!devs[0].label){
+      /* explicit refresh click: one short permission request to reveal labels */
+      const s=await navigator.mediaDevices.getUserMedia({audio:true});
+      s.getTracks().forEach(t=>t.stop());
+      devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput");
+    }
+    const cur=$("mic").value;
+    $("mic").innerHTML='<option value="">기본 마이크</option>'+devs.map((d,i)=>'<option value="'+d.deviceId+'">'+(d.label||"마이크 "+(i+1))+"</option>").join("");
+    if(cur&&devs.some(d=>d.deviceId===cur))$("mic").value=cur;
+  }catch(e){status(micError(e));}
+}
+/* AudioContext must be created/resumed inside the click gesture, otherwise
+   mobile Chrome leaves it suspended and no audio ever flows. */
+function ensureAudioCtx(){
+  if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==="suspended")audioCtx.resume().catch(()=>{});
+  return audioCtx;
+}
 async function openMic(){
+  ensureAudioCtx();
   const id=$("mic").value;
-  stream=await navigator.mediaDevices.getUserMedia({audio:id?{deviceId:{exact:id}}:{echoCancellation:true,noiseSuppression:true}});
-  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  const base={echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1};
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:id?Object.assign({deviceId:{ideal:id}},base):base});
+  }catch(e){
+    if(id&&(e.name==="OverconstrainedError"||e.name==="NotFoundError")){
+      /* stale/removed device: fall back to the default mic instead of dying */
+      $("mic").value="";
+      stream=await navigator.mediaDevices.getUserMedia({audio:base});
+    }else throw e;
+  }
+  if(audioCtx.state==="suspended")await audioCtx.resume().catch(()=>{});
   audioSource=audioCtx.createMediaStreamSource(stream);
   analyser=audioCtx.createAnalyser();analyser.fftSize=256;audioSource.connect(analyser);
   audioProcessor=audioCtx.createScriptProcessor(4096,1,1);
   audioProcessor.onaudioprocess=e=>sendGeminiAudio(e.inputBuffer.getChannelData(0));
-  audioSource.connect(audioProcessor);audioProcessor.connect(audioCtx.destination);
+  audioSink=audioCtx.createGain();audioSink.gain.value=0; /* silent sink: no echo */
+  audioSource.connect(audioProcessor);audioProcessor.connect(audioSink);audioSink.connect(audioCtx.destination);
   const data=new Uint8Array(analyser.frequencyBinCount);
-  (function loop(){if(!running)return;analyser.getByteFrequencyData(data);
-    $("level").style.width=Math.min(100,data.reduce((a,b)=>a+b,0)/data.length*1.6)+"%";requestAnimationFrame(loop);})();
+  cancelAnimationFrame(meterRaf);
+  (function loop(){if(!running||!analyser)return;analyser.getByteFrequencyData(data);
+    $("level").style.width=Math.min(100,data.reduce((a,b)=>a+b,0)/data.length*1.6)+"%";
+    meterRaf=requestAnimationFrame(loop);})();
+  listMics(false); /* labels are available now that permission is granted */
+}
+function closeMic(){
+  cancelAnimationFrame(meterRaf);
+  if(audioProcessor){audioProcessor.onaudioprocess=null;try{audioProcessor.disconnect()}catch(e){}audioProcessor=null;}
+  if(audioSink)try{audioSink.disconnect()}catch(e){}audioSink=null;
+  if(audioSource)try{audioSource.disconnect()}catch(e){}audioSource=null;
+  analyser=null;
+  if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
+  $("level").style.width="0";
 }
 
 /* ── Gemini Live Translate: continuous PCM in, streaming captions out ── */
@@ -505,7 +559,7 @@ function startGemini(key){
   return new Promise((resolve,reject)=>{
     const url="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key="+encodeURIComponent(key);
     let ws,settled=false;try{ws=new WebSocket(url)}catch(e){return reject(e)}
-    const to=setTimeout(()=>{if(!settled){settled=true;try{ws.close()}catch(e){}reject(new Error("timeout"));}},8000);
+    const to=setTimeout(()=>{if(!settled){settled=true;try{ws.close()}catch(e){}reject(new Error("timeout"));}},4000);
     ws.onopen=()=>{geminiWs=ws;geminiReady=false;geminiIn="";geminiOut="";
       ws.send(JSON.stringify({setup:{model:"models/gemini-4-live-translate",
         generationConfig:{responseModalities:["TEXT"]},
@@ -528,15 +582,23 @@ function startGemini(key){
       if(geminiWs===ws)geminiWs=null;
       if(!settled){settled=true;clearTimeout(to);reject(new Error("gemini closed"));return;}
       if(running&&wasReady){geminiFlush(true);status("재연결 중");
-        setTimeout(()=>{if(running)startGemini(key).catch(()=>{status("무료 모드");startSpeech();});},1200);}};
+        setTimeout(()=>{if(running)startGemini(key).catch(()=>fallbackSpeech());},1200);}};
   });
 }
 
 /* ── free speech recognition: continuous, auto-restart, segment per final ── */
+function fallbackSpeech(){
+  /* release getUserMedia first — recognition needs the mic to itself */
+  closeMic();speechMode=true;status("무료 모드");
+  if(running)startSpeech();
+}
 function startSpeech(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){status("Chrome 필요");return;}
+  if(!SR){status("이 브라우저는 음성인식 미지원 · Chrome 사용");stop();return;}
+  if(recognition){try{recognition.abort()}catch(e){}recognition=null;}
+  recogFatal=false;
   recognition=new SR();recognition.lang=recLang();recognition.continuous=true;recognition.interimResults=true;
+  recognition.onstart=()=>{recogRestarts=0;if(running)status("LIVE");};
   recognition.onresult=e=>{
     let interimText="";
     for(let i=e.resultIndex;i<e.results.length;i++){
@@ -546,21 +608,60 @@ function startSpeech(){
     }
     if(interimText.trim())handleInterim(interimText.trim());
   };
-  recognition.onerror=e=>{if(running&&e.error!=="aborted"&&e.error!=="no-speech")status(e.error);};
-  recognition.onend=()=>{if(running)setTimeout(()=>{try{recognition.start()}catch(e){}},250);};
-  try{recognition.start();}catch(e){}
-  status("LIVE");
+  recognition.onerror=e=>{
+    if(!running)return;
+    if(e.error==="not-allowed"||e.error==="service-not-allowed"){
+      recogFatal=true;status("마이크 권한 차단됨 · 주소창 자물쇠에서 허용");stop();return;}
+    if(e.error==="audio-capture"){
+      recogFatal=true;status("마이크를 잡을 수 없음 · 다른 앱 종료 후 재시도");stop();return;}
+    if(e.error==="language-not-supported"){recogFatal=true;status("언어 미지원");stop();return;}
+    if(e.error==="network")status("음성인식 네트워크 오류 · 재시도 중");
+    /* no-speech / aborted: onend restart handles it quietly */
+  };
+  recognition.onend=()=>{
+    if(!running||recogFatal||!speechMode)return;
+    /* Chrome ends recognition after silence; restart with a small backoff,
+       but give up if it keeps dying instantly (permission/device problem) */
+    recogRestarts++;
+    if(recogRestarts>8){status("음성인식 반복 종료 · 다시 시작해 주세요");stop();return;}
+    setTimeout(()=>{if(!(running&&speechMode&&recognition))return;
+      try{recognition.start()}catch(e){
+        setTimeout(()=>{if(running&&speechMode&&recognition)try{recognition.start()}catch(e2){}},600);}},
+      Math.min(250*recogRestarts,1500));
+  };
+  try{recognition.start();status("LIVE");}
+  catch(e){status("음성인식 시작 실패 · 다시 눌러주세요");}
 }
 
 /* ── start / stop ── */
 async function start(){
+  if(starting)return;
   if(running)return stop();
-  running=true;document.body.classList.add("live");$("micBtn").textContent="■ 종료";
+  if(!window.isSecureContext){status("HTTPS에서 열어주세요");return;}
+  starting=true;
+  running=true;document.body.classList.add("live");
+  $("micBtn").textContent="■ 종료";$("micBtn").disabled=true;
   startedAt=Date.now();
-  try{await openMic();}catch(e){status("마이크 열기 실패");stop();return;}
   const key=localStorage.getItem("geminiApiKey")||"";
-  if(key){status("연결 중");try{await startGemini(key);}catch(e){status("무료 모드");startSpeech();}}
-  else startSpeech();
+  try{
+    if(key){
+      speechMode=false;status("마이크 여는 중");
+      ensureAudioCtx(); /* inside the click gesture */
+      await openMic();
+      if(!running)return; /* stopped while opening */
+      status("연결 중");
+      try{await startGemini(key);}
+      catch(e){if(running)fallbackSpeech();} /* immediate fallback, mic released */
+    }else{
+      /* free mode: recognition only — started synchronously in the gesture,
+         no getUserMedia competing for the mic */
+      speechMode=true;startSpeech();
+    }
+  }catch(e){
+    status(micError(e));starting=false;stop();return;
+  }
+  starting=false;$("micBtn").disabled=false;
+  if(!running)return; /* recognition failed fatally during start */
   clearInterval(timerInt);
   timerInt=setInterval(()=>{
     if(!running)return;
@@ -570,22 +671,27 @@ async function start(){
       startedAt=Date.now();status("재연결 중");
       if(geminiWs){geminiFlush(true);const k=localStorage.getItem("geminiApiKey");
         try{geminiWs.close()}catch(e){}geminiWs=null;geminiReady=false;
-        if(k)setTimeout(()=>{if(running)startGemini(k).catch(()=>startSpeech());},600);}
-      else if(recognition){try{recognition.stop()}catch(e){}} /* onend restarts it */
+        if(k)setTimeout(()=>{if(running)startGemini(k).catch(()=>fallbackSpeech());},600);}
+      /* free mode: recognition auto-restarts itself, nothing to do */
     }
   },1000);
 }
 function stop(){
-  running=false;document.body.classList.remove("live");$("micBtn").textContent="● 시작";
+  running=false;starting=false;speechMode=false;recogFatal=true;
+  document.body.classList.remove("live");$("micBtn").textContent="● 시작";$("micBtn").disabled=false;
   clearInterval(timerInt);$("timer").textContent="";interimSeq++;clearTimeout(interimTimer);
-  if(recognition){recognition.onend=null;try{recognition.stop()}catch(e){}recognition=null;}
-  if(geminiWs){geminiFlush(true);try{geminiWs.close()}catch(e){}geminiWs=null;geminiReady=false;}
-  if(audioProcessor)try{audioProcessor.disconnect()}catch(e){}audioProcessor=null;
-  if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
-  if(audioCtx)audioCtx.close();audioCtx=null;
-  $("level").style.width="0";status("READY");
+  if(recognition){recognition.onend=null;recognition.onerror=null;
+    try{recognition.abort()}catch(e){}recognition=null;}
+  if(geminiWs){geminiFlush(true);const ws=geminiWs;geminiWs=null;geminiReady=false;
+    ws.onclose=null;try{ws.close()}catch(e){}}
+  closeMic();
+  if(audioCtx){const ctx=audioCtx;audioCtx=null;ctx.close().catch(()=>{});}
+  if($("status").textContent==="LIVE"||$("status").textContent==="연결 중"||
+     $("status").textContent==="마이크 여는 중")status("READY");
 }
 $("micBtn").onclick=start;
+document.addEventListener("visibilitychange",()=>{
+  if(!document.hidden&&running&&audioCtx&&audioCtx.state==="suspended")audioCtx.resume().catch(()=>{});});
 
 /* ── language / mode / panels ── */
 $("swap").onclick=()=>{const f=from();$("fromLang").value=to();$("toLang").value=f;
@@ -637,7 +743,8 @@ $("copyLink").onclick=async()=>{if(!room){status("방 먼저 만들기");return;
   try{await navigator.clipboard.writeText(roomLink());status("링크 복사됨");}catch(e){prompt("링크",roomLink());}};
 
 /* ── settings ── */
-$("refreshMic").onclick=listMics;
+$("refreshMic").onclick=()=>listMics(true);
+$("mic").onchange=async()=>{if(running&&!speechMode){closeMic();try{await openMic();status(geminiReady?"LIVE":"연결 중");}catch(e){status(micError(e));fallbackSpeech();}}};
 $("saveKey").onclick=()=>{const v=$("apiKey").value.trim();
   if(v){localStorage.setItem("geminiApiKey",v);$("apiKey").value="";status("키 저장됨");}};
 $("clearKey").onclick=()=>{localStorage.removeItem("geminiApiKey");status("키 삭제됨");};
@@ -657,7 +764,7 @@ function renderGlossary(){
 }
 $("gSearch").oninput=renderGlossary;$("gCat").onchange=renderGlossary;
 [...new Set(TERMS.map(t=>t.cat))].sort().forEach(c=>{const o=document.createElement("option");o.value=c;o.textContent=c;$("gCat").appendChild(o);});
-renderGlossary();listMics();
+renderGlossary();listMics(false);
 const q=new URLSearchParams(location.search);
 if(q.get("mode")==="conversation")setMode("conversation");
 if(q.get("room")){$("joinCode").value=q.get("room");joinRoom(q.get("room"));}
