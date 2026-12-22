@@ -138,6 +138,10 @@ small{color:var(--mut)}
 "use strict";
 const $=id=>document.getElementById(id);
 const EXTRA=[
+{en:"Kim Young-heon",ko:"김영헌",cat:"이름",koAliases:["김영현","김영헌씨","김영현씨"],enAliases:["Young-heon Kim","Kim Youngheon","Youngheon Kim","Kim Young-hun","Young-hun Kim","Kim Young-hyeon","Young-hyeon Kim","Kim Young Heon"]},
+{en:"Young-heon",ko:"영헌",cat:"이름",koAliases:["영현"],enAliases:["Youngheon","Young-hun","Young-hyeon"]},
+{en:"Beijer Electronics",ko:"베이어 일렉트로닉스",cat:"Beijer",koAliases:["바이어 일렉트로닉스","베이어일렉트로닉스","바이어일렉트로닉스","베이여 일렉트로닉스","배이어 일렉트로닉스","Beijer Electronics","BAER Electronics","B A E R Electronics"],enAliases:["BAER Electronics","B A E R Electronics","Baer Electronics","Bayer Electronics","Beier Electronics","Bejer Electronics","Beijer Electronic"]},
+{en:"Beijer",ko:"베이어",cat:"Beijer",koAliases:["바이어","베이여","배이어","Beijer","BAER","B A E R"],enAliases:["BAER","B A E R","Baer","Bayer","Beier","Bejer"]},
 {en:"IEC 62443-3-1",ko:"IEC 62443-3-1",cat:"IEC 62443",keep:true},
 {en:"security technologies for industrial automation",ko:"산업 자동화를 위한 보안 기술",cat:"IEC 62443"},
 {en:"secure product development lifecycle",ko:"보안 제품 개발 수명주기",cat:"IEC 62443-4-1"},
@@ -155,7 +159,6 @@ const EXTRA=[
 {en:"least privilege",ko:"최소 권한",cat:"IEC 62443"},
 {en:"audit trail",ko:"감사 추적",cat:"IEC 62443"},
 {en:"electronic signature",ko:"전자 서명",cat:"IEC 62443"},
-{en:"Beijer Electronics",ko:"Beijer Electronics",cat:"Beijer",keep:true},
 {en:"iX Developer",ko:"iX Developer",cat:"Beijer",keep:true},
 {en:"WebIQ",ko:"WebIQ",cat:"Beijer",keep:true},
 {en:"CODESYS",ko:"CODESYS",cat:"Beijer",keep:true},
@@ -345,12 +348,53 @@ function status(t){$("status").textContent=t}
 
 /* ── glossary-protected free translation ── */
 function escRe(s){return s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}
+/* Correct common speech-recognition / translation mishearings of the
+   speaker's name and company, in whichever language the text is in. */
+function fixNames(text,lang){
+  if(!text)return text;
+  const company=lang==="ko"?"베이어 일렉트로닉스":"Beijer Electronics";
+  const brand=lang==="ko"?"베이어":"Beijer";
+  let out=text;
+  out=out.replace(/\bB\s*A\s*E\s*R(?:\s+Electronics)?\b/gi,m=>/Electronics/i.test(m)?company:brand);
+  out=out.replace(/\b(?:Baer|Bayer|Beier|Bejer)\s+Electronics\b/gi,company);
+  out=out.replace(/\bBeijer\s+Electronic\b/gi,company);
+  out=out.replace(/(?:바이어|베이여|배이어)\s*일렉트로닉스/g,company);
+  out=out.replace(/베이어일렉트로닉스/g,company);
+  out=out.replace(/바이어|베이여|배이어/g,brand);
+  if(lang==="en"){
+    out=out.replace(/베이어\s*일렉트로닉스/g,company);
+    out=out.replace(/베이어/g,brand);
+    out=out.replace(/\b(?:Baer|Bayer|Beier|Bejer)\b/gi,brand);
+    out=out.replace(/바이어|베이여|배이어/g,brand);
+    out=out.replace(/\bKim\s+Young-?(?:hun|hyeon)\b/gi,"Kim Young-heon");
+    out=out.replace(/\bYoung-?(?:hun|hyeon)\s+Kim\b/gi,"Young-heon Kim");
+    out=out.replace(/\bKim\s+Youngheon\b/gi,"Kim Young-heon");
+    out=out.replace(/\bYoungheon\s+Kim\b/gi,"Young-heon Kim");
+    out=out.replace(/김영현/g,"Kim Young-heon").replace(/김영헌/g,"Kim Young-heon");
+  }else{
+    out=out.replace(/\bBeijer\s+Electronics\b/gi,company);
+    out=out.replace(/\bKim\s+Young-?(?:heon|hun|hyeon)\b/gi,"김영헌");
+    out=out.replace(/\bYoung-?(?:heon|hun|hyeon)\s+Kim\b/gi,"김영헌");
+    out=out.replace(/\b(?:Beijer|Baer|Bayer|Beier|Bejer)\b/gi,brand);
+    out=out.replace(/김영현/g,"김영헌");
+    out=out.replace(/(?<![가-힣])영현(?![가-힣])/g,"영헌");
+  }
+  return out;
+}
 function protect(text,f){
   const slots=[];let out=text;
-  [...TERMS].sort((a,b)=>((f==="en"?b.en:b.ko).length-(f==="en"?a.en:a.ko).length)).forEach(t=>{
-    const src=f==="en"?t.en:t.ko;if(!src)return;
-    const re=new RegExp(escRe(src),f==="en"?"gi":"g");
-    if(re.test(out)){slots.push(t.keep?(f==="en"?t.en:t.ko):(f==="en"?t.ko:t.en));out=out.replace(re,"⟦"+(slots.length-1)+"⟧");}
+  const sources=[];
+  TERMS.forEach(t=>{
+    const list=f==="en"?[t.en,...(t.enAliases||[])]:[t.ko,...(t.koAliases||[])];
+    list.filter(Boolean).forEach(src=>sources.push({src,t}));
+  });
+  sources.sort((a,b)=>b.src.length-a.src.length).forEach(({src,t})=>{
+    const latin=/^[A-Za-z0-9][A-Za-z0-9 .'\-]*$/.test(src);
+    const re=new RegExp((latin?"(?<![A-Za-z0-9])":"")+escRe(src)+(latin?"(?![A-Za-z0-9])":""),f==="en"||latin?"gi":"g");
+    out=out.replace(re,()=>{
+      slots.push(t.keep?t.en:(f==="en"?t.ko:t.en));
+      return "⟦"+(slots.length-1)+"⟧";
+    });
   });return{text:out,slots};
 }
 function restore(text,slots){return text.replace(/⟦\s*(\d+)\s*⟧/g,(m,n)=>slots[+n]??m).replace(/\[\s*(\d+)\s*\]/g,(m,n)=>slots[+n]??m)}
@@ -361,8 +405,8 @@ async function translateFree(text,f,t){
     "https://api.mymemory.translated.net/get?q="+encodeURIComponent(p.text)+"&langpair="+f+"|"+t];
   for(const u of urls){try{const r=await fetch(u);if(!r.ok)continue;const j=await r.json();
     const out=Array.isArray(j[0])?j[0].map(s=>s[0]||"").join(""):(j.responseData&&j.responseData.translatedText);
-    if(out)return restore(out,p.slots);}catch(e){}}
-  return text;
+    if(out)return fixNames(restore(out,p.slots),t);}catch(e){}}
+  return fixNames(text,f);
 }
 
 /* ── caption stream: interim updates in place, final commits, auto-follow ── */
@@ -431,7 +475,7 @@ function splitSentences(text){
   return (parts||[text]).map(s=>s.trim()).filter(Boolean);
 }
 async function handleFinal(text){
-  const f=from(),t=to();
+  const f=from(),t=to();text=fixNames(text,f);
   for(const s of splitSentences(text)){
     interim("me",s,"",{me:true,speaker:myName()});
     commit("me",s,await translateFree(s,f,t),{me:true,speaker:myName()});
@@ -440,6 +484,7 @@ async function handleFinal(text){
 /* interim translation, throttled; stale results dropped */
 let interimTimer=null,interimSeq=0;
 function handleInterim(text){
+  text=fixNames(text,from());
   interim("me",text,"",{me:true,speaker:myName()});
   broadcastInterim(text,"");
   clearTimeout(interimTimer);
@@ -540,7 +585,7 @@ function sendGeminiAudio(input){
 }
 /* commit completed sentences from the stream; keep the tail as interim — mic never stops */
 function geminiFlush(final){
-  const out=geminiOut,inp=geminiIn;
+  const out=fixNames(geminiOut,to()),inp=fixNames(geminiIn,from());
   if(final){
     if(out.trim()||inp.trim())commit("me",inp.trim(),out.trim(),{me:true,speaker:myName()});
     geminiIn="";geminiOut="";return;
@@ -550,9 +595,9 @@ function geminiFlush(final){
     commit("me","",m[1].trim(),{me:true,speaker:myName()});
     geminiOut=m[2];geminiIn="";
   }
-  if(geminiIn||geminiOut){
-    interim("me",geminiIn.trim(),geminiOut.trim(),{me:true,speaker:myName()});
-    broadcastInterim(geminiIn.trim(),geminiOut.trim());
+  if(inp||out){
+    interim("me",inp.trim(),out.trim(),{me:true,speaker:myName()});
+    broadcastInterim(inp.trim(),out.trim());
   }
 }
 function startGemini(key){
@@ -756,7 +801,7 @@ $("clearHist").onclick=()=>{history=[];inner.innerHTML="";Object.keys(interimEls
   $("nowTr").textContent="";$("nowOr").textContent="";};
 function renderGlossary(){
   const q=$("gSearch").value.toLowerCase(),cat=$("gCat").value;
-  const list=TERMS.filter(t=>(!cat||t.cat===cat)&&(!q||(t.en+" "+t.ko+" "+t.cat).toLowerCase().includes(q)));
+  const list=TERMS.filter(t=>(!cat||t.cat===cat)&&(!q||(t.en+" "+t.ko+" "+t.cat+" "+(t.koAliases||[]).join(" ")+" "+(t.enAliases||[]).join(" ")).toLowerCase().includes(q)));
   $("gCount").textContent="("+TERMS.length+")";
   $("gList").innerHTML=list.slice(0,400).map(()=>"<div><b></b> → <span></span> <small></small></div>").join("");
   [...$("gList").children].forEach((el,i)=>{el.querySelector("b").textContent=list[i].en;
