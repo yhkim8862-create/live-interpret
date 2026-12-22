@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LIVE INTERPRET</title>
+<meta name="description" content="Live interpretation.">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#0b1026,#172554 55%,#312e81);color:#f8fafc;min-height:100vh}
+.wrap{max-width:1100px;margin:auto;padding:20px}
+.card{background:rgba(255,255,255,.09);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.18);border-radius:28px;padding:22px;margin:16px 0;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+h1{font-size:clamp(28px,5vw,48px);margin:8px 0} .sub{opacity:.85;line-height:1.6}
+button,input,select{font:inherit;border-radius:999px;border:1px solid rgba(255,255,255,.25);padding:12px 18px;background:rgba(255,255,255,.12);color:#fff}
+button{cursor:pointer;font-weight:700}button.primary{background:linear-gradient(90deg,#38bdf8,#818cf8);color:#071026;border:0}
+button.danger{background:#fda4af;color:#4c0519;border:0}button:disabled{opacity:.45}
+input::placeholder{color:#cbd5e1} .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.caption{min-height:220px;display:flex;flex-direction:column;justify-content:center;text-align:center}
+#translated{font-size:clamp(34px,6vw,72px);font-weight:800;line-height:1.25;word-break:keep-all}
+#original{font-size:clamp(18px,3vw,30px);opacity:.75;margin-top:18px;line-height:1.5}
+.badge{display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(56,189,248,.25);font-size:14px}
+#history{max-height:300px;overflow:auto;line-height:1.7} #history div{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.12)}
+small{opacity:.75;line-height:1.6} a{color:#7dd3fc} .hidden{display:none}
+body.viewer .hostonly{display:none} body.viewer #translated{font-size:clamp(42px,8vw,96px)}
+.meter{height:12px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#34d399,#38bdf8)}
+
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.tabs button.active{background:linear-gradient(90deg,#38bdf8,#818cf8);color:#071026;border:0}
+#qrBox{background:#fff;border-radius:20px;padding:14px;width:fit-content;margin-top:14px}#qrBox:empty{display:none}
+#chatLog{display:flex;flex-direction:column;gap:10px;max-height:420px;overflow:auto;margin-top:14px}
+.bubble{max-width:82%;padding:12px 16px;border-radius:22px;background:rgba(255,255,255,.13);line-height:1.5}
+.bubble.me{align-self:flex-end;background:linear-gradient(135deg,rgba(56,189,248,.45),rgba(129,140,248,.45))}
+.bubble .who{font-size:13px;opacity:.8}.bubble .tr{font-size:22px;font-weight:750}.bubble .or{opacity:.75}
+#lecture{display:none}body[data-mode="lecture"] #lecture{display:block}
+.lectureGrid{display:grid;grid-template-columns:2fr 1fr;gap:16px;align-items:stretch}
+.lectureGrid.swapped{grid-template-columns:1fr 2fr}.lectureGrid.swapped .material{order:2}.lectureGrid.swapped .lectureCap{order:1}
+.material{min-height:62vh;background:rgba(0,0,0,.35);border:1px dashed rgba(255,255,255,.35);border-radius:24px;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center}
+.material iframe,.material video,.material img{width:100%;height:62vh;border:0;object-fit:contain;background:#fff}
+.lectureCap{background:rgba(0,0,0,.35);border-radius:24px;padding:22px;display:flex;flex-direction:column;justify-content:center;min-height:62vh}
+#lectureTranslated{font-size:40px;font-weight:850;line-height:1.3;word-break:keep-all}
+#lectureOriginal{font-size:20px;opacity:.75;margin-top:16px;line-height:1.5}
+#lectureHist{margin-top:20px;opacity:.85;line-height:1.6;max-height:24vh;overflow:auto}
+@media(max-width:820px){.lectureGrid,.lectureGrid.swapped{grid-template-columns:1fr}.material,.lectureCap{min-height:42vh}.material iframe,.material video,.material img{height:42vh}#lectureTranslated{font-size:32px}}
+
+:root{--bg:#070a14;--panel:rgba(255,255,255,.06);--line:rgba(255,255,255,.12);--txt:#f5f7fb;--mut:#9aa7bd;--acc:#38bdf8;--acc2:#818cf8}
+body{background:radial-gradient(1000px 600px at 15% -10%,#1d2a5e 0,transparent 55%),radial-gradient(900px 500px at 110% 0,#3b1d5e 0,transparent 50%),var(--bg);color:var(--txt);font-family:Inter,system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif;letter-spacing:-.01em}
+.wrap{max-width:1240px;padding:28px 22px 48px}
+.brand{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:900;letter-spacing:.22em}
+.liveDot{width:10px;height:10px;border-radius:50%;background:#fb4d6d;box-shadow:0 0 0 6px rgba(251,77,109,.16)}
+.brand .lang{margin-left:auto;letter-spacing:.14em;color:var(--mut);font-size:13px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:22px;margin:14px 0;box-shadow:0 24px 60px rgba(0,0,0,.35);backdrop-filter:blur(18px)}
+h2{font-size:15px;letter-spacing:.14em;margin:0 0 14px}
+.tabs{display:inline-flex;gap:4px;background:rgba(255,255,255,.06);border:1px solid var(--line);padding:4px;border-radius:999px;margin:22px 0 6px}
+.tabs button{border:0;background:transparent;padding:10px 22px;color:var(--mut)}
+.tabs button.active{background:#f5f7fb;color:#0a0f1e}
+button,input,select{background:rgba(255,255,255,.07);border:1px solid var(--line);color:var(--txt);padding:11px 18px}
+button{transition:.15s}button:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.35)}
+button.primary{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#06101f;border:0;box-shadow:0 10px 28px rgba(56,189,248,.28)}
+button.danger{background:rgba(251,77,109,.16);color:#fda4af;border:1px solid rgba(251,77,109,.4)}
+select option{color:#111}.badge{background:rgba(56,189,248,.14);color:#bae6fd;letter-spacing:.12em;font-weight:800;font-size:12px}
+.caption{min-height:46vh;background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03))}
+#translated{letter-spacing:-.03em}.empty{font-size:15px;letter-spacing:.2em;color:var(--mut)}
+.lectureCap,.material{background:rgba(0,0,0,.42);border:1px solid var(--line)}
+.bubble{border:1px solid var(--line)}small{color:var(--mut)}
+.check{display:inline-flex;gap:7px;align-items:center;color:var(--mut);font-weight:700}
+@media(max-width:640px){.wrap{padding:18px 14px 36px}.tabs{width:100%}.tabs button{flex:1;padding:10px 6px}}
+
+body[data-mode="interpret"] #convCard,body[data-mode="interpret"] #lecture{display:none}
+body[data-mode="conversation"] #controlCard,body[data-mode="conversation"] #lecture{display:none}
+body[data-mode="lecture"] #roomCard,body[data-mode="lecture"] #convCard,body[data-mode="lecture"] #captionCard{display:none}
+body[data-mode="lecture"] .wrap{max-width:1500px}
+details.more{margin:16px 0}details.more>summary{cursor:pointer;list-style:none;text-align:center;color:var(--mut);font-weight:700;padding:10px}
+details.more>summary::-webkit-details-marker{display:none}
+body[data-mode="interpret"] #convBlock{display:none}
+</style></head><body data-mode="interpret"><div class="wrap">
+<header><div class="brand"><span class="liveDot"></span>LIVE INTERPRET<span class="lang">KO ⇄ EN</span></div>
+<nav class="tabs" aria-label="모드">
+<button data-mode-btn="interpret" class="active">통역</button>
+<button data-mode-btn="conversation">대화</button>
+<button data-mode-btn="lecture">강의</button>
+</nav></header>
+
+<section class="card hostonly" id="controlCard">
+<div class="row">
+<select id="dir"><option value="ko-en">한국어 → English</option><option value="en-ko">English → 한국어</option></select>
+<select id="mic"><option value="">기본 마이크</option></select>
+<button id="refreshMic">마이크</button>
+<button id="start" class="primary">● 시작</button>
+<button id="stop" class="danger" disabled>종료</button>
+<label class="check"><input type="checkbox" id="tts"> 음성</label>
+</div>
+<div class="meter" style="margin-top:14px"><i id="level"></i></div>
+<p><span id="status" class="badge">READY</span> <span id="timer"></span></p>
+<div class="row">
+<input id="apiKey" type="password" placeholder="API KEY" style="flex:1;min-width:260px" autocomplete="off">
+<button id="saveKey">저장</button><button id="clearKey">삭제</button>
+</div>
+<small><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">API 키 발급</a></small>
+</section>
+
+<section class="card" id="roomCard">
+<div class="row hostonly">
+<button id="makeRoom" class="primary">방 만들기</button>
+<strong id="roomCode" style="font-size:28px;letter-spacing:4px"></strong>
+<button id="copyLink">링크 복사</button>
+</div>
+<div class="row" style="margin-top:10px">
+<input id="joinCode" inputmode="numeric" maxlength="6" placeholder="방 코드" style="width:170px">
+<button id="joinRoom">입장</button>
+</div>
+<div id="qrBox" aria-label="방 입장 QR 코드"></div>
+<p><a id="roomLink" href="#" target="_blank" rel="noopener"></a></p>
+
+<div id="convBlock"><hr style="border-color:rgba(255,255,255,.15);margin:18px 0">
+<h2>대화</h2>
+
+<div class="row">
+<input id="myName" placeholder="이름" style="width:180px">
+<select id="myLang"><option value="ko-en">한국어 → EN</option><option value="en-ko">English → KO</option></select>
+<button id="convMic" class="primary">● 마이크</button>
+</div></div>
+</section>
+
+<section class="card caption" id="captionCard"><div id="translated">—</div><div id="original"></div>
+<div id="chatLog" aria-live="polite" style="width:100%;text-align:left"></div></section>
+
+<section class="card" id="lecture">
+<div class="row"><h2 style="margin:0;flex:1">강의</h2>
+<button id="swapLecture">좌우 바꾸기</button><button id="fontMinus">자막 −</button><button id="fontPlus">자막 +</button>
+<button id="lectureFull" class="primary">전체화면</button></div>
+<div class="row" style="margin:14px 0">
+<label class="badge" style="cursor:pointer">자료 열기 <input id="materialFile" type="file" accept="application/pdf,image/*" class="hidden"></label>
+<input id="materialUrl" placeholder="자료 URL" style="flex:1;min-width:220px">
+<button id="materialUrlBtn">열기</button>
+<button id="shareScreen">화면 공유</button>
+</div>
+
+<div class="lectureGrid" id="lectureGrid" style="margin-top:14px">
+<div class="material" id="material"><div class="empty">자료</div></div>
+<div class="lectureCap"><span class="badge">LIVE</span>
+<div id="lectureTranslated" style="margin-top:16px">—</div>
+<div id="lectureOriginal"></div><div id="lectureHist"></div></div>
+</div></section>
+
+<details class="more hostonly"><summary>···</summary><section class="card hostonly"><h2>입력 번역</h2>
+<div class="row"><input id="manual" placeholder="문장 입력" style="flex:1;min-width:240px"><button id="manualBtn" class="primary">번역</button></div></section>
+
+<section class="card"><h2>기록</h2><div id="history"></div>
+<div class="row"><button id="download">기록 다운로드</button><button id="clearHist">기록 지우기</button></div></section>
+
+<section class="card hostonly"><h2>용어집 <span id="gCount"></span></h2>
+
+<div class="row"><input id="gSearch" placeholder="용어 검색" style="flex:1"><select id="gCat"><option value="">전체</option></select></div>
+<div id="gList" style="max-height:320px;overflow:auto;line-height:1.8;margin-top:12px"></div></section></details>
+
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const EXTRA=[
+{en:"IEC 62443-3-1",ko:"IEC 62443-3-1",cat:"IEC 62443",keep:true},
+{en:"security technologies for industrial automation",ko:"산업 자동화를 위한 보안 기술",cat:"IEC 62443"},
+{en:"secure product development lifecycle",ko:"보안 제품 개발 수명주기",cat:"IEC 62443-4-1"},
+{en:"SDL",ko:"SDL",cat:"IEC 62443-4-1",keep:true},
+{en:"threat modeling",ko:"위협 모델링",cat:"IEC 62443-4-1"},
+{en:"secure coding",ko:"시큐어 코딩",cat:"IEC 62443-4-1"},
+{en:"vulnerability management",ko:"취약점 관리",cat:"IEC 62443-4-1"},
+{en:"component requirement",ko:"컴포넌트 요구사항",cat:"IEC 62443-4-2"},
+{en:"CR",ko:"CR",cat:"IEC 62443-4-2",keep:true},
+{en:"system requirement",ko:"시스템 요구사항",cat:"IEC 62443-3-3"},
+{en:"SR",ko:"SR",cat:"IEC 62443-3-3",keep:true},
+{en:"risk assessment",ko:"위험 평가",cat:"IEC 62443-3-2"},
+{en:"zone and conduit model",ko:"존 및 컨듀잇 모델",cat:"IEC 62443-3-2"},
+{en:"defense in depth",ko:"심층 방어",cat:"IEC 62443"},
+{en:"least privilege",ko:"최소 권한",cat:"IEC 62443"},
+{en:"audit trail",ko:"감사 추적",cat:"IEC 62443"},
+{en:"electronic signature",ko:"전자 서명",cat:"IEC 62443"},
+{en:"Beijer Electronics",ko:"Beijer Electronics",cat:"Beijer",keep:true},
+{en:"iX Developer",ko:"iX Developer",cat:"Beijer",keep:true},
+{en:"WebIQ",ko:"WebIQ",cat:"Beijer",keep:true},
+{en:"CODESYS",ko:"CODESYS",cat:"Beijer",keep:true},
+{en:"BCS Tools",ko:"BCS Tools",cat:"Beijer",keep:true},
+{en:"CloudVPN",ko:"CloudVPN",cat:"Beijer",keep:true},
+{en:"SecureEdge",ko:"SecureEdge",cat:"Beijer",keep:true},
+{en:"SecureEdge Pro",ko:"SecureEdge Pro",cat:"Beijer",keep:true},
+{en:"X2 Pro",ko:"X2 Pro",cat:"Beijer",keep:true},
+{en:"X3",ko:"X3",cat:"Beijer",keep:true},
+{en:"HMI",ko:"HMI",cat:"Beijer",keep:true},
+{en:"tag",ko:"태그",cat:"iX Developer"},
+{en:"alarm viewer",ko:"알람 뷰어",cat:"iX Developer"},
+{en:"trend viewer",ko:"트렌드 뷰어",cat:"iX Developer"},
+{en:"data logger",ko:"데이터 로거",cat:"iX Developer"},
+{en:"recipe",ko:"레시피",cat:"iX Developer"},
+{en:"script module",ko:"스크립트 모듈",cat:"iX Developer"},
+{en:"screen",ko:"화면",cat:"iX Developer"},
+{en:"object",ko:"오브젝트",cat:"iX Developer"},
+{en:"controller",ko:"컨트롤러",cat:"CODESYS"},
+{en:"function block",ko:"펑션 블록",cat:"CODESYS"},
+{en:"structured text",ko:"구조화 텍스트",cat:"CODESYS"},
+{en:"ladder diagram",ko:"래더 다이어그램",cat:"CODESYS"},
+{en:"EtherCAT",ko:"EtherCAT",cat:"CODESYS",keep:true},
+{en:"OPC UA",ko:"OPC UA",cat:"통신",keep:true},
+{en:"Modbus TCP",ko:"Modbus TCP",cat:"통신",keep:true},
+{en:"PROFINET",ko:"PROFINET",cat:"통신",keep:true},
+{en:"DNV cyber security type approval",ko:"DNV 사이버보안 형식승인",cat:"DNV·형식승인"},
+{en:"type approval certificate",ko:"형식승인 인증서",cat:"DNV·형식승인"},
+{en:"witness test",ko:"입회 시험",cat:"DNV·형식승인"}
+];
+      var BUILTIN = [
+        /* ── DNV · 사이버보안 형식승인 ── */
+        {en:"DNV", ko:"DNV", cat:"DNV·형식승인", keep:true},
+        {en:"type approval", ko:"형식승인", cat:"DNV·형식승인"},
+        {en:"cyber security type approval", ko:"사이버보안 형식승인", cat:"DNV·형식승인"},
+        {en:"DNV-CP-0231", ko:"DNV-CP-0231", cat:"DNV·형식승인", keep:true},
+        {en:"product certificate", ko:"제품 인증서", cat:"DNV·형식승인"},
+        {en:"product certification", ko:"제품 인증", cat:"DNV·형식승인"},
+        {en:"class notation", ko:"선급 표기", cat:"DNV·형식승인"},
+        {en:"Cyber secure", ko:"Cyber secure", cat:"DNV·형식승인", keep:true},
+        {en:"security profile", ko:"보안 프로파일", cat:"DNV·형식승인"},
+        {en:"Security Profile 1", ko:"Security Profile 1", cat:"DNV·형식승인", keep:true},
+        {en:"SP1", ko:"SP1", cat:"DNV·형식승인", keep:true},
+        {en:"IACS UR E26", ko:"IACS UR E26", cat:"DNV·형식승인", keep:true},
+        {en:"IACS UR E27", ko:"IACS UR E27", cat:"DNV·형식승인", keep:true},
+        {en:"design approval", ko:"설계 승인", cat:"DNV·형식승인"},
+        {en:"survey", ko:"검사", cat:"DNV·형식승인"},
+        {en:"test witnessing", ko:"시험 입회", cat:"DNV·형식승인"},
+        {en:"document assessment", ko:"문서 평가", cat:"DNV·형식승인"},
+        {en:"system under consideration", ko:"검토 대상 시스템", cat:"DNV·형식승인"},
+        {en:"SuC", ko:"SuC", cat:"DNV·형식승인", keep:true},
+        {en:"vessel asset inventory", ko:"선박 자산 목록", cat:"DNV·형식승인"},
+        {en:"cyber security design description", ko:"사이버보안 설계 설명서", cat:"DNV·형식승인"},
+        {en:"zones and conduit diagram", ko:"존 및 컨듀잇 다이어그램", cat:"DNV·형식승인"},
+        {en:"secure development process", ko:"보안 개발 프로세스", cat:"DNV·형식승인"},
+        {en:"software change handling", ko:"소프트웨어 변경 관리", cat:"DNV·형식승인"},
+        {en:"classification society", ko:"선급협회", cat:"DNV·형식승인"},
+        {en:"essential system", ko:"필수 시스템", cat:"DNV·형식승인"},
+        {en:"cyber resilience", ko:"사이버 복원력", cat:"DNV·형식승인"},
+        /* ── IEC 62443 ── */
+        {en:"IEC 62443", ko:"IEC 62443", cat:"IEC 62443", keep:true},
+        {en:"IEC 62443-3-2", ko:"IEC 62443-3-2", cat:"IEC 62443", keep:true},
+        {en:"IEC 62443-3-3", ko:"IEC 62443-3-3", cat:"IEC 62443", keep:true},
+        {en:"IEC 62443-4-1", ko:"IEC 62443-4-1", cat:"IEC 62443", keep:true},
+        {en:"IEC 62443-4-2", ko:"IEC 62443-4-2", cat:"IEC 62443", keep:true},
+        {en:"industrial automation and control system", ko:"산업 자동화 및 제어 시스템", cat:"IEC 62443"},
+        {en:"IACS", ko:"IACS", cat:"IEC 62443", keep:true},
+        {en:"zone", ko:"보안 존", cat:"IEC 62443"},
+        {en:"conduit", ko:"컨듀잇", cat:"IEC 62443"},
+        {en:"security level", ko:"보안 수준", cat:"IEC 62443"},
+        {en:"SL-T", ko:"SL-T", cat:"IEC 62443", keep:true},
+        {en:"target security level", ko:"목표 보안 수준", cat:"IEC 62443"},
+        {en:"SL-C", ko:"SL-C", cat:"IEC 62443", keep:true},
+        {en:"capability security level", ko:"역량 보안 수준", cat:"IEC 62443"},
+        {en:"SL-A", ko:"SL-A", cat:"IEC 62443", keep:true},
+        {en:"achieved security level", ko:"달성 보안 수준", cat:"IEC 62443"},
+        {en:"foundational requirement", ko:"기본 요구사항", cat:"IEC 62443"},
+        {en:"FR 1", ko:"FR 1", cat:"IEC 62443", keep:true},
+        {en:"identification and authentication control", ko:"식별 및 인증 제어", cat:"IEC 62443"},
+        {en:"FR 2", ko:"FR 2", cat:"IEC 62443", keep:true},
+        {en:"use control", ko:"사용 제어", cat:"IEC 62443"},
+        {en:"FR 3", ko:"FR 3", cat:"IEC 62443", keep:true},
+        {en:"system integrity", ko:"시스템 무결성", cat:"IEC 62443"},
+        {en:"FR 4", ko:"FR 4", cat:"IEC 62443", keep:true},
+        {en:"data confidentiality", ko:"데이터 기밀성", cat:"IEC 62443"},
+        {en:"FR 5", ko:"FR 5", cat:"IEC 62443", keep:true},
+        {en:"restricted data flow", ko:"제한된 데이터 흐름", cat:"IEC 62443"},
+        {en:"FR 6", ko:"FR 6", cat:"IEC 62443", keep:true},
+        {en:"timely response to events", ko:"이벤트 적시 대응", cat:"IEC 62443"},
+        {en:"FR 7", ko:"FR 7", cat:"IEC 62443", keep:true},
+        {en:"resource availability", ko:"자원 가용성", cat:"IEC 62443"},
+        {en:"system requirement", ko:"시스템 요구사항", cat:"IEC 62443"},
+        {en:"component requirement", ko:"컴포넌트 요구사항", cat:"IEC 62443"},
+        {en:"requirement enhancement", ko:"요구사항 강화", cat:"IEC 62443"},
+        {en:"cybersecurity requirements specification", ko:"사이버보안 요구사항 명세서", cat:"IEC 62443"},
+        {en:"CRS", ko:"CRS", cat:"IEC 62443", keep:true},
+        {en:"threat model", ko:"위협 모델", cat:"IEC 62443"},
+        {en:"risk assessment", ko:"위험 평가", cat:"IEC 62443"},
+        {en:"defense in depth", ko:"심층 방어", cat:"IEC 62443"},
+        {en:"network segmentation", ko:"네트워크 세그멘테이션", cat:"IEC 62443"},
+        {en:"zone boundary protection", ko:"존 경계 보호", cat:"IEC 62443"},
+        {en:"compensating countermeasure", ko:"보완 대책", cat:"IEC 62443"},
+        {en:"maturity level", ko:"성숙도 수준", cat:"IEC 62443"},
+        {en:"patch management", ko:"패치 관리", cat:"IEC 62443"},
+        {en:"asset owner", ko:"자산 소유자", cat:"IEC 62443"},
+        {en:"system integrator", ko:"시스템 통합업체", cat:"IEC 62443"},
+        {en:"product supplier", ko:"제품 공급업체", cat:"IEC 62443"},
+        {en:"multifactor authentication", ko:"다중 인증", cat:"IEC 62443"},
+        {en:"least privilege", ko:"최소 권한", cat:"IEC 62443"},
+        {en:"audit log", ko:"감사 로그", cat:"IEC 62443"},
+        /* ── Beijer Electronics 제품군 ── */
+        {en:"Beijer Electronics", ko:"Beijer Electronics", cat:"Beijer 제품", keep:true},
+        {en:"iX Developer", ko:"iX Developer", cat:"Beijer 제품", keep:true},
+        {en:"iX", ko:"iX", cat:"Beijer 제품", keep:true},
+        {en:"X2 pro", ko:"X2 pro", cat:"Beijer 제품", keep:true},
+        {en:"X2 base", ko:"X2 base", cat:"Beijer 제품", keep:true},
+        {en:"X2 control", ko:"X2 control", cat:"Beijer 제품", keep:true},
+        {en:"X2 marine", ko:"X2 marine", cat:"Beijer 제품", keep:true},
+        {en:"X2 extreme", ko:"X2 extreme", cat:"Beijer 제품", keep:true},
+        {en:"X2 web", ko:"X2 web", cat:"Beijer 제품", keep:true},
+        {en:"X2 series", ko:"X2 시리즈", cat:"Beijer 제품"},
+        {en:"X3 pro", ko:"X3 pro", cat:"Beijer 제품", keep:true},
+        {en:"X3 marine", ko:"X3 marine", cat:"Beijer 제품", keep:true},
+        {en:"X3 extreme", ko:"X3 extreme", cat:"Beijer 제품", keep:true},
+        {en:"X3 web", ko:"X3 web", cat:"Beijer 제품", keep:true},
+        {en:"X3 series", ko:"X3 시리즈", cat:"Beijer 제품"},
+        {en:"BoX2 pro motion", ko:"BoX2 pro motion", cat:"Beijer 제품", keep:true},
+        {en:"BoX2", ko:"BoX2", cat:"Beijer 제품", keep:true},
+        {en:"WebIQ", ko:"WebIQ", cat:"Beijer 제품", keep:true},
+        {en:"BCS Tools", ko:"BCS Tools", cat:"Beijer 제품", keep:true},
+        {en:"CODESYS", ko:"CODESYS", cat:"Beijer 제품", keep:true},
+        {en:"Nexto Xpress", ko:"Nexto Xpress", cat:"Beijer 제품", keep:true},
+        {en:"Nexto", ko:"Nexto", cat:"Beijer 제품", keep:true},
+        {en:"CloudVPN", ko:"CloudVPN", cat:"Beijer 제품", keep:true},
+        {en:"HMI panel", ko:"HMI 패널", cat:"Beijer 제품"},
+        {en:"HMI", ko:"HMI", cat:"Beijer 제품", keep:true},
+        {en:"operator panel", ko:"오퍼레이터 패널", cat:"Beijer 제품"},
+        {en:"protocol converter", ko:"프로토콜 컨버터", cat:"Beijer 제품"},
+        {en:"IIoT gateway", ko:"IIoT 게이트웨이", cat:"Beijer 제품"},
+        {en:"edge controller", ko:"엣지 컨트롤러", cat:"Beijer 제품"},
+        {en:"OPC UA", ko:"OPC UA", cat:"Beijer 제품", keep:true},
+        {en:"EtherCAT", ko:"EtherCAT", cat:"Beijer 제품", keep:true},
+        {en:"communication driver", ko:"통신 드라이버", cat:"Beijer 제품"},
+        {en:"driver", ko:"드라이버", cat:"Beijer 제품"},
+        {en:"tag", ko:"태그", cat:"Beijer 제품"},
+        /* ── OS3 · 툴 매뉴얼 ── */
+        {en:"OS3", ko:"OS3", cat:"OS3·툴", keep:true},
+        {en:"operating system", ko:"운영체제", cat:"OS3·툴"},
+        {en:"user management", ko:"사용자 관리", cat:"OS3·툴"},
+        {en:"system settings", ko:"시스템 설정", cat:"OS3·툴"},
+        {en:"Show System Settings", ko:"Show System Settings", cat:"OS3·툴", keep:true},
+        {en:"user role", ko:"사용자 역할", cat:"OS3·툴"},
+        {en:"Administrator", ko:"Administrator", cat:"OS3·툴", keep:true},
+        {en:"App Manager", ko:"App Manager", cat:"OS3·툴", keep:true},
+        {en:"SettingsManager", ko:"SettingsManager", cat:"OS3·툴", keep:true},
+        {en:"initial device setup", ko:"초기 장치 설정", cat:"OS3·툴"},
+        {en:"setup wizard", ko:"설정 마법사", cat:"OS3·툴"},
+        {en:"EULA", ko:"EULA", cat:"OS3·툴", keep:true},
+        {en:"bootinterrupt.txt", ko:"bootinterrupt.txt", cat:"OS3·툴", keep:true},
+        {en:"factory reset", ko:"공장 초기화", cat:"OS3·툴"},
+        {en:"system reset", ko:"시스템 리셋", cat:"OS3·툴"},
+        {en:"clean install", ko:"클린 설치", cat:"OS3·툴"},
+        {en:"firmware", ko:"펌웨어", cat:"OS3·툴"},
+        {en:"IP address", ko:"IP 주소", cat:"OS3·툴"},
+        {en:"DHCP", ko:"DHCP", cat:"OS3·툴", keep:true},
+        {en:"serial number", ko:"시리얼 번호", cat:"OS3·툴"},
+        {en:"alarm", ko:"알람", cat:"OS3·툴"},
+        {en:"recipe", ko:"레시피", cat:"OS3·툴"},
+        {en:"data logger", ko:"데이터 로거", cat:"OS3·툴"},
+        {en:"trend", ko:"트렌드", cat:"OS3·툴"},
+        {en:"screen", ko:"화면", cat:"OS3·툴"},
+        {en:"object", ko:"오브젝트", cat:"OS3·툴"}
+      ];
+
+const TERMS=EXTRA.concat(typeof BUILTIN!=="undefined"?BUILTIN:[]);
+let running=false,recognition=null,stream=null,audioCtx=null,analyser=null,peer=null,conns=[],hostConn=null,room="",startedAt=0,reconnectTimer=null,geminiWs=null,history=[],lectureFont=40;
+const dirsFor=v=>v==="ko-en"?{from:"ko",to:"en",rec:"ko-KR",tts:"en-US",label:"한국어 → English"}:{from:"en",to:"ko",rec:"en-US",tts:"ko-KR",label:"English → 한국어"};
+const dirs=()=>dirsFor($("dir").value);
+const myName=()=>($("myName").value.trim()||"나");
+function status(t){$("status").textContent=t}
+function escRe(s){return s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}
+function protect(text,from){
+  const slots=[];let out=text;
+  [...TERMS].sort((a,b)=>((from==="en"?b.en:b.ko).length-(from==="en"?a.en:a.ko).length)).forEach(t=>{
+    const src=from==="en"?t.en:t.ko;if(!src)return;
+    const re=new RegExp(escRe(src),from==="en"?"gi":"g");
+    if(re.test(out)){const i=slots.length;slots.push(t.keep?(from==="en"?t.en:t.ko):(from==="en"?t.ko:t.en));out=out.replace(re,"⟦"+i+"⟧");}
+  });return{text:out,slots};
+}
+function restore(text,slots){return text.replace(/⟦\s*(\d+)\s*⟧/g,(m,n)=>slots[+n]??m).replace(/\[\s*(\d+)\s*\]/g,(m,n)=>slots[+n]??m)}
+async function translateFree(text,dirValue){
+  const{from,to}=dirsFor(dirValue||$("dir").value);const p=protect(text,from);
+  const urls=[
+    "https://translate.googleapis.com/translate_a/single?client=gtx&sl="+from+"&tl="+to+"&dt=t&q="+encodeURIComponent(p.text),
+    "https://api.mymemory.translated.net/get?q="+encodeURIComponent(p.text)+"&langpair="+from+"|"+to
+  ];
+  for(const u of urls){try{const r=await fetch(u);if(!r.ok)continue;const j=await r.json();
+    const out=Array.isArray(j[0])?j[0].map(s=>s[0]||"").join(""):(j.responseData&&j.responseData.translatedText);
+    if(out)return restore(out,p.slots);}catch(e){}}
+  return text;
+}
+function addBubble(original,translated,meta){
+  if(!translated||translated==="…"||translated==="번역 중…")return;
+  const b=document.createElement("div");b.className="bubble"+(meta.me?" me":"");
+  b.innerHTML='<div class="who"></div><div class="tr"></div><div class="or"></div>';
+  b.querySelector(".who").textContent=(meta.speaker||"")+(meta.label?" · "+meta.label:"");
+  b.querySelector(".tr").textContent=translated;b.querySelector(".or").textContent=original||"";
+  $("chatLog").appendChild(b);$("chatLog").scrollTop=1e9;
+}
+function broadcastCaption(msg){
+  conns.forEach(c=>{try{c.send(msg)}catch(e){}});
+  if(hostConn){try{hostConn.send(msg)}catch(e){}}
+}
+function showCaption(original,translated,final=true,meta={}){
+  meta={speaker:myName(),label:dirs().label,me:true,...meta};
+  $("original").textContent=original;$("translated").textContent=translated;
+  $("lectureOriginal").textContent=original;$("lectureTranslated").textContent=translated;
+  if(final&&translated){history.push({time:new Date().toISOString(),original,translated,speaker:meta.speaker});renderHistory();
+    addBubble(original,translated,meta);
+    const lh=document.createElement("div");lh.textContent=translated;$("lectureHist").appendChild(lh);$("lectureHist").scrollTop=1e9;
+    if(!meta.remote)broadcastCaption({type:"caption",original,translated,speaker:meta.speaker,label:meta.label});
+    if($("tts").checked&&window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(translated);u.lang=dirs().tts;speechSynthesis.speak(u);}
+  }
+}
+function renderHistory(){$("history").innerHTML=history.slice(-80).map(h=>"<div><small>"+new Date(h.time).toLocaleTimeString()+"</small><br><b></b><br><span></span></div>").join("");
+  [...$("history").children].forEach((el,i)=>{const h=history.slice(-80)[i];el.querySelector("b").textContent=h.translated;el.querySelector("span").textContent=h.original;});
+  $("history").scrollTop=1e9;}
+async function handleSentence(text,dirValue){text=text.trim();if(!text)return;const dv=dirValue||$("dir").value;
+  const meta={speaker:myName(),label:dirsFor(dv).label,me:true};
+  showCaption(text,"번역 중…",false,meta);showCaption(text,await translateFree(text,dv),true,meta);}
+async function listMics(){try{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());
+  const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput");
+  $("mic").innerHTML='<option value="">기본 마이크</option>'+devs.map((d,i)=>'<option value="'+d.deviceId+'">'+(d.label||"마이크 "+(i+1))+"</option>").join("");
+ }catch(e){status("마이크 권한이 필요합니다");}}
+async function startMeter(){
+  const id=$("mic").value;
+  stream=await navigator.mediaDevices.getUserMedia({audio:id?{deviceId:{exact:id}}:true});
+  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  analyser=audioCtx.createAnalyser();analyser.fftSize=256;
+  audioCtx.createMediaStreamSource(stream).connect(analyser);
+  const data=new Uint8Array(analyser.frequencyBinCount);
+  (function loop(){if(!running)return;analyser.getByteFrequencyData(data);
+    $("level").style.width=Math.min(100,data.reduce((a,b)=>a+b,0)/data.length*1.6)+"%";requestAnimationFrame(loop);})();
+}
+/* Gemini Live Translate (best-effort; falls back automatically) */
+function startGemini(key){
+  return new Promise((resolve,reject)=>{
+    const url="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key="+encodeURIComponent(key);
+    let ws;try{ws=new WebSocket(url)}catch(e){return reject(e)}
+    const to=setTimeout(()=>{try{ws.close()}catch(e){}reject(new Error("timeout"))},8000);
+    ws.onopen=()=>{clearTimeout(to);geminiWs=ws;
+      ws.send(JSON.stringify({setup:{model:"models/gemini-4-live-translate",
+        generationConfig:{responseModalities:["TEXT"]},
+        systemInstruction:{parts:[{text:"You are a live interpreter. Translate speech "+($("dir").value==="ko-en"?"from Korean to English":"from English to Korean")+". Keep product names and standard numbers unchanged: DNV, IEC 62443-3-1, IEC 62443-3-2, IEC 62443-3-3, IEC 62443-4-1, IEC 62443-4-2, Beijer Electronics, iX Developer, WebIQ, CODESYS. Output only the translation."}]}}}));
+      status("Gemini Live 연결됨");resolve(ws);};
+    ws.onerror=()=>{clearTimeout(to);reject(new Error("gemini ws error"))};
+    ws.onmessage=async ev=>{
+      try{const j=JSON.parse(typeof ev.data==="string"?ev.data:await ev.data.text());
+        const parts=j.serverContent&&j.serverContent.modelTurn&&j.serverContent.modelTurn.parts||[];
+        const txt=parts.map(p=>p.text||"").join("").trim();
+        if(txt)showCaption("",txt,!!(j.serverContent&&j.serverContent.turnComplete),{speaker:myName(),label:dirs().label,me:true});
+      }catch(e){}
+    };
+    ws.onclose=()=>{if(running&&geminiWs===ws){status("Gemini 재연결 중…");setTimeout(()=>{if(running)startGemini(key).catch(()=>startSpeech())},1500);}};
+  });
+}
+function startSpeech(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){status("이 브라우저는 음성인식을 지원하지 않습니다. Chrome을 사용하세요.");return;}
+  recognition=new SR();recognition.lang=dirs().rec;recognition.continuous=true;recognition.interimResults=true;
+  recognition.onresult=e=>{let interim="";
+    for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;
+      if(e.results[i].isFinal)handleSentence(t);else interim+=t;}
+    if(interim)showCaption(interim,"…",false);};
+  recognition.onerror=e=>{if(running&&e.error!=="aborted")status("음성인식: "+e.error);};
+  recognition.onend=()=>{if(running)try{recognition.start()}catch(e){}};
+  recognition.start();status("무료 음성인식 통역 중");
+}
+async function start(){
+  running=true;startedAt=Date.now();$("start").disabled=true;$("stop").disabled=false;
+  try{await startMeter();}catch(e){status("마이크를 열 수 없습니다");running=false;$("start").disabled=false;return;}
+  const key=localStorage.getItem("geminiApiKey")||"";
+  if(key){status("Gemini Live 연결 중…");try{await startGemini(key);}catch(e){status("Gemini 연결 실패, 무료 모드로 전환");startSpeech();}}
+  else startSpeech();
+  clearInterval(reconnectTimer);
+  reconnectTimer=setInterval(()=>{if(!running)return;
+    const sec=Math.floor((Date.now()-startedAt)/1000);
+    $("timer").textContent="세션 "+Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");
+    if(sec>=55*60){ /* 60분 전에 자동 재연결 */
+      startedAt=Date.now();status("60분 제한 전에 자동 재연결 중…");
+      if(geminiWs){try{geminiWs.close()}catch(e){}geminiWs=null;
+        const k=localStorage.getItem("geminiApiKey");if(k)startGemini(k).catch(()=>startSpeech());}
+      else if(recognition){try{recognition.stop()}catch(e){}}
+    }},1000);
+}
+function stop(){running=false;clearInterval(reconnectTimer);$("timer").textContent="";
+  if(recognition)try{recognition.stop()}catch(e){} recognition=null;
+  if(geminiWs)try{geminiWs.close()}catch(e){} geminiWs=null;
+  if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
+  if(audioCtx)audioCtx.close();audioCtx=null;$("level").style.width="0";
+  $("start").disabled=false;$("stop").disabled=true;$("convMic").textContent="● 마이크";status("종료됨");}
+function roomLink(){return location.origin+location.pathname+"?room="+room+"&mode=conversation";}
+function makeQR(){
+  const link=roomLink();$("roomLink").textContent=link;$("roomLink").href=link;$("qrBox").innerHTML="";
+  if(window.QRCode)new QRCode($("qrBox"),{text:link,width:220,height:220,correctLevel:QRCode.CorrectLevel.M});
+  else $("qrBox").textContent=link;
+}
+function makeRoom(){
+  room=String(Math.floor(100000+Math.random()*900000));
+  if(peer)peer.destroy();conns=[];hostConn=null;
+  peer=new Peer("live-interpret-"+room);
+  peer.on("open",()=>{$("roomCode").textContent=room;status("방 열림: "+room);makeQR();});
+  peer.on("connection",c=>{conns.push(c);
+    c.on("open",()=>c.send({type:"hello"}));
+    c.on("data",d=>{if(d&&d.type==="caption"){
+      showCaption(d.original,d.translated,true,{speaker:d.speaker||"상대",label:d.label||"",me:false,remote:true});
+      conns.filter(x=>x!==c).forEach(x=>{try{x.send(d)}catch(e){}});}});
+    c.on("close",()=>{conns=conns.filter(x=>x!==c);});});
+  peer.on("error",e=>status("방 오류: "+e.type));
+}
+function joinRoom(code){
+  code=(code||$("joinCode").value).trim();if(!/^\d{6}$/.test(code)){status("6자리 코드를 입력하세요");return;}
+  document.body.classList.add("viewer");room=code;
+  if(peer)peer.destroy();
+  peer=new Peer();
+  peer.on("open",()=>{const c=peer.connect("live-interpret-"+code,{reliable:true});hostConn=c;
+    c.on("open",()=>status("연결됨: "+code+" · 내 마이크를 켜면 양방향 대화가 됩니다"));
+    c.on("data",d=>{if(d&&d.type==="caption")showCaption(d.original,d.translated,true,{speaker:d.speaker||"상대",label:d.label||"",me:false,remote:true});});
+    c.on("error",()=>status("연결 오류"));});
+  peer.on("error",e=>status("연결 오류: "+e.type));
+}
+function renderGlossary(){
+  const q=$("gSearch").value.toLowerCase(),cat=$("gCat").value;
+  const list=TERMS.filter(t=>(!cat||t.cat===cat)&&(!q||(t.en+" "+t.ko+" "+t.cat).toLowerCase().includes(q)));
+  $("gCount").textContent="("+TERMS.length+"개)";
+  $("gList").innerHTML=list.slice(0,400).map(t=>"<div><b></b> → <span></span> <small></small></div>").join("");
+  [...$("gList").children].forEach((el,i)=>{el.querySelector("b").textContent=list[i].en;el.querySelector("span").textContent=list[i].ko;el.querySelector("small").textContent=list[i].cat;});
+}
+$("start").onclick=start;$("stop").onclick=stop;$("refreshMic").onclick=listMics;
+$("saveKey").onclick=()=>{const v=$("apiKey").value.trim();if(v){localStorage.setItem("geminiApiKey",v);$("apiKey").value="";status("API 키 저장됨 (이 브라우저에만)");}};
+$("clearKey").onclick=()=>{localStorage.removeItem("geminiApiKey");status("API 키 삭제됨");};
+$("makeRoom").onclick=makeRoom;$("joinRoom").onclick=()=>joinRoom();
+$("copyLink").onclick=async()=>{if(!room){status("먼저 방을 만드세요");return;}
+  const link=roomLink();makeQR();
+  try{await navigator.clipboard.writeText(link);status("시청 링크 복사됨");}catch(e){prompt("시청 링크",link);}};
+$("manualBtn").onclick=()=>handleSentence($("manual").value);
+$("manual").onkeydown=e=>{if(e.key==="Enter")handleSentence($("manual").value)};
+$("download").onclick=()=>{const blob=new Blob([history.map(h=>h.original+"\n"+h.translated).join("\n\n")],{type:"text/plain"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="live-interpret.txt";a.click();};
+$("clearHist").onclick=()=>{history=[];renderHistory();};
+$("gSearch").oninput=renderGlossary;$("gCat").onchange=renderGlossary;
+[...new Set(TERMS.map(t=>t.cat))].sort().forEach(c=>{const o=document.createElement("option");o.value=c;o.textContent=c;$("gCat").appendChild(o);});
+renderGlossary();listMics();
+function setMode(mode){
+  document.body.dataset.mode=mode;
+  document.querySelectorAll("[data-mode-btn]").forEach(b=>b.classList.toggle("active",b.dataset.modeBtn===mode));
+}
+document.querySelectorAll("[data-mode-btn]").forEach(b=>b.onclick=()=>setMode(b.dataset.modeBtn));
+$("convMic").onclick=async()=>{
+  if(running){stop();$("convMic").textContent="● 마이크";return;}
+  $("dir").value=$("myLang").value;setMode("conversation");
+  await start();if(running)$("convMic").textContent="■ 종료";
+};
+$("myLang").onchange=()=>{$("dir").value=$("myLang").value;};
+$("swapLecture").onclick=()=>$("lectureGrid").classList.toggle("swapped");
+$("fontPlus").onclick=()=>{lectureFont=Math.min(72,lectureFont+4);$("lectureTranslated").style.fontSize=lectureFont+"px";};
+$("fontMinus").onclick=()=>{lectureFont=Math.max(24,lectureFont-4);$("lectureTranslated").style.fontSize=lectureFont+"px";};
+$("lectureFull").onclick=()=>{const el=$("lecture");if(el.requestFullscreen)el.requestFullscreen();};
+$("materialFile").onchange=e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);
+  $("material").innerHTML=f.type==="application/pdf"?'<iframe title="자료"></iframe>':'<img alt="자료">';
+  $("material").firstChild.src=url;};
+$("materialUrlBtn").onclick=()=>{const u=$("materialUrl").value.trim();if(!u)return;
+  $("material").innerHTML='<iframe title="자료" allowfullscreen></iframe>';$("material").firstChild.src=u;};
+$("shareScreen").onclick=async()=>{try{
+  const ds=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+  $("material").innerHTML='<video autoplay playsinline muted></video>';
+  $("material").firstChild.srcObject=ds;
+  ds.getVideoTracks()[0].onended=()=>status("화면 공유 종료");
+ }catch(e){status("화면 공유가 취소됐습니다");}};
+const qParams=new URLSearchParams(location.search);
+if(qParams.get("mode"))setMode(qParams.get("mode"));
+const qRoom=qParams.get("room");
+if(qRoom){$("joinCode").value=qRoom;joinRoom(qRoom);}
+</script></body></html>
