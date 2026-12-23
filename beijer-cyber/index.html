@@ -1,85 +1,101 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Beijer Cyber · Product</title><style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif;background:#f6f7f9;color:#101828;padding-bottom:78px}
-header{position:sticky;top:0;background:#fff;border-bottom:1px solid #e5e7eb;padding:14px 18px;display:flex;align-items:center;gap:12px;z-index:5}
-.logo{font-weight:900;letter-spacing:.08em}.logo span{color:#0b3b8f}header input{flex:1;border:0;background:#eef1f5;border-radius:999px;padding:11px 16px;font:inherit}
-.wrap{max-width:1120px;margin:auto;padding:16px}.rings{display:flex;gap:16px;overflow:auto;padding:6px 2px 14px}.ring{text-align:center;min-width:76px;cursor:pointer;background:none;border:0;font:inherit}
-.ring i{display:grid;place-items:center;width:68px;height:68px;margin:auto;border-radius:50%;background:#fff;border:3px solid #0b3b8f;font-style:normal;font-weight:900;color:#0b3b8f}
-.chips{display:flex;gap:8px;overflow:auto;padding-bottom:14px}.chip{white-space:nowrap;border:1px solid #d0d5dd;background:#fff;border-radius:999px;padding:8px 14px;cursor:pointer;font:inherit}.chip.on{background:#101828;color:#fff}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}.card{background:#fff;border:1px solid #e5e7eb;border-radius:20px;padding:18px;cursor:pointer}
-.card h3{margin:8px 0;font-size:20px}.meta{color:#667085;font-size:13px}.big{font-size:34px;font-weight:900;color:#0b3b8f}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#12b76a;margin-right:6px}
-.dark{background:#0b1220;color:#fff}.dark .meta{color:#cbd5e1}section{display:none}section.on{display:block}
-nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e5e7eb;display:grid;grid-template-columns:repeat(4,1fr);z-index:9}
-nav button{border:0;background:none;padding:13px 4px;font:inherit;font-weight:700;color:#667085}nav button.on{color:#0b3b8f}
-.row{display:flex;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid #eaecf0;cursor:pointer}
-select,input,textarea{width:100%;padding:13px;border:1px solid #d0d5dd;border-radius:14px;font:inherit;margin:6px 0 12px;background:#fff}
-.btn{display:block;width:100%;border:0;border-radius:999px;padding:15px;background:#0b3b8f;color:#fff;font-weight:900;font-size:16px;cursor:pointer;text-align:center;text-decoration:none}
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Beijer Cyber</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif;background:#f6f7f9;color:#101828;padding-bottom:76px}
+header{position:sticky;top:0;background:#fff;border-bottom:1px solid #e5e7eb;padding:14px 18px;z-index:5}.logo{font-weight:900;letter-spacing:.08em}.logo span{color:#0b3b8f}
+.wrap{max-width:1120px;margin:auto;padding:16px}section{display:none}section.on{display:block}
+.hero{background:#0b1220;color:#fff;border-radius:24px;padding:22px}.hero h1{margin:0 0 6px;font-size:28px}.hero p{margin:0;color:#cbd5e1}
+.search{width:100%;border:0;border-radius:999px;padding:16px 20px;font:inherit;font-size:17px;margin-top:16px}
+.seg{display:flex;background:#e8ecf3;border-radius:999px;padding:4px;margin:14px 0}.seg button{flex:1;border:0;background:none;padding:12px;border-radius:999px;font:inherit;font-weight:800;color:#475467}.seg button.on{background:#fff;color:#0b3b8f;box-shadow:0 2px 8px #0002}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.card{background:#fff;border:1px solid #e5e7eb;border-radius:20px;padding:18px;cursor:pointer}.card h3{margin:6px 0}.meta{color:#667085;font-size:13px;line-height:1.5}
 .pill{display:inline-block;background:#eef4ff;color:#0b3b8f;border-radius:999px;padding:6px 11px;margin:3px;font-size:13px;font-weight:700}
-table{width:100%;border-collapse:collapse;background:#fff;border-radius:16px;overflow:hidden}td,th{padding:12px;border-bottom:1px solid #eaecf0;text-align:left}th{background:#f2f4f7}
-.sheet{position:fixed;inset:auto 0 0 0;background:#fff;border-radius:24px 24px 0 0;padding:22px;box-shadow:0 -10px 40px #0003;z-index:20;display:none;max-height:82vh;overflow:auto}
-@media(min-width:800px){.sheet{left:auto;width:460px;top:0;bottom:0;border-radius:0}}
+.chips{display:flex;gap:8px;overflow:auto;padding:10px 0}.chip{white-space:nowrap;border:1px solid #d0d5dd;background:#fff;border-radius:999px;padding:9px 15px;cursor:pointer;font:inherit;font-weight:700}.chip.on{background:#101828;color:#fff}
+.row{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:14px 16px;margin:8px 0;cursor:pointer;display:flex;justify-content:space-between;gap:12px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.basic{background:#12b76a}.config{background:#2e90fa}.implementation{background:#f79009}.operation{background:#6941c6}.unknown{background:#98a2b3}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e5e7eb;display:grid;grid-template-columns:repeat(3,1fr);z-index:9}nav button{border:0;background:none;padding:15px;font:inherit;font-weight:800;color:#667085}nav button.on{color:#0b3b8f}
+.sheet{position:fixed;inset:auto 0 0 0;background:#fff;border-radius:24px 24px 0 0;padding:22px;box-shadow:0 -10px 40px #0003;z-index:20;display:none;max-height:88vh;overflow:auto}
+@media(min-width:800px){.sheet{left:auto;width:560px;top:0;bottom:0;border-radius:0}}
+.btn{display:block;width:100%;border:0;border-radius:999px;padding:15px;background:#0b3b8f;color:#fff;font-weight:900;cursor:pointer;text-align:center}
+select,input,textarea{width:100%;padding:13px;border:1px solid #d0d5dd;border-radius:14px;font:inherit;margin:6px 0 12px;background:#fff}
+table{width:100%;border-collapse:collapse}td,th{padding:11px;border-bottom:1px solid #eaecf0;text-align:left;vertical-align:top}th{background:#f2f4f7}
+details{border-top:1px solid #eaecf0;padding:12px 0}summary{font-weight:800;cursor:pointer}
 </style></head><body>
-<header><div class="logo">BEIJER <span>CYBER</span></div><input id="q" placeholder="조항 · 제품 · 모델 검색"></header>
+<header><div class="logo">BEIJER <span>CYBER</span></div></header>
 <div class="wrap">
-<section id="home" class="on"><div class="rings" id="rings"></div><div class="chips" id="chips"></div><div class="grid" id="feed"></div>
-<p class="meta">기준 2026-12-23 · 개인 기술 안내 · 인증 범위는 모델·버전별 확인</p></section>
-<section id="reg"><h2>규정</h2><div class="grid" id="regs"></div><div id="clauses"></div></section>
-<section id="prod"><h2>제품 · 대체 검토</h2><div class="grid" id="products"></div>
-<div class="card" style="margin-top:16px"><h3>지금 쓰는 제품 선택</h3>
-<label>브랜드<select id="brand"><option>Siemens</option><option>LS ELECTRIC</option></select></label>
-<label>모델<select id="model"></select></label>
-<label>환경<select id="env"><option>일반 제조</option><option>선박</option><option>제약</option><option>EU 수출</option></select></label>
-<button class="btn" onclick="recommend()">Beijer 후보 보기</button><div id="rec"></div></div></section>
+<section id="home" class="on">
+ <div class="hero"><h1>지금 쓰는 제품부터 찾으세요</h1><p>경쟁사 HMI는 Beijer HMI로, PLC는 Beijer PLC로만 매칭합니다.</p>
+ <input class="search" id="cq" placeholder="예: TP1200, MTP1500, S7-1500, XGI, eXP2">
+ <div class="seg"><button id="segHmi" class="on" onclick="setCat('hmi')">HMI</button><button id="segPlc" onclick="setCat('plc')">PLC</button></div></div>
+ <div id="compResults" style="margin-top:14px"></div>
+ <h2>규정 체크리스트</h2><div class="grid" id="regCards"></div>
+ <p class="meta" id="note"></p>
+</section>
+<section id="reg"><h2 id="regTitle">규정</h2><div class="chips" id="regChips"></div>
+<input id="rq" placeholder="조항 · 키워드 검색" oninput="renderItems()">
+<div class="chips" id="statusChips"></div><div id="items"></div></section>
 <section id="inq"><h2>문의</h2><div class="card">
 <label>업체명<input id="company"></label><label>이름<input id="name"></label><label>회신 이메일<input id="email" type="email"></label>
-<label>제품군<select id="family"><option>X3</option><option>X2</option><option>컨트롤러</option><option>리모트 I/O</option><option>미정</option></select></label>
-<label>세부 / 크기<select id="detail"><option>marine 12″</option><option>marine 10″</option><option>marine 15″</option><option>pro 12″</option><option>pro 10″</option><option>pro 15″</option><option>extreme</option><option>web</option><option>XF</option><option>NX</option><option>XP</option><option>X2 control</option></select></label>
-<label>관심 규정<select id="interest"><option>IEC 62443</option><option>선급 형식승인</option><option>EU CRA</option><option>21 CFR Part 11</option><option>제품 대체</option></select></label>
-<label>내용<textarea id="msg" rows="5"></textarea></label>
-<button class="btn" onclick="sendMail()">메일로 보내기</button><p class="meta">Samuel.kim@beijerelectronics.com · 메일 앱에서 전송을 눌러야 발송됩니다.</p>
-<button class="chip" onclick="copyInq()">내용 복사</button></div></section>
+<label>제품군<select id="family"><option>X3 marine</option><option>X3 pro</option><option>X2 pro</option><option>X2 marine</option><option>Nexto XF</option><option>Nexto NX</option><option>Nexto XP</option><option>X2 control</option><option>미정</option></select></label>
+<label>크기 / 모델<input id="detail" placeholder="12인치, XF325 등"></label>
+<label>관심 규정<select id="interest"><option>IEC 62443-4-2</option><option>IEC 62443-3-3</option><option>IEC 62443-4-1</option><option>선급 / UR E27</option><option>EU CRA</option><option>21 CFR Part 11</option><option>제품 대체</option></select></label>
+<label>내용<textarea id="msg" rows="6"></textarea></label>
+<button class="btn" onclick="sendMail()">메일로 보내기</button>
+<p class="meta">Samuel.kim@beijerelectronics.com</p><button class="chip" onclick="copyInq()">내용 복사</button></div></section>
 </div>
 <div class="sheet" id="sheet"></div>
-<nav><button data-t="home" class="on">홈</button><button data-t="reg">규정</button><button data-t="prod">제품</button><button data-t="inq">문의</button></nav>
+<nav><button data-t="home" class="on">제품 찾기</button><button data-t="reg">규정</button><button data-t="inq">문의</button></nav>
 <script>
-let D;const $=id=>document.getElementById(id);
+let D,cat='hmi',curReg='iec42',statusF='';
+const $=id=>document.getElementById(id);
+const LABEL={basic:'기본기능',config:'설정',implementation:'추가구현',operation:'운용·절차',unknown:'확인필요'};
 fetch('data/site.json').then(r=>r.json()).then(d=>{D=d;render()});
 function tab(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));window.scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function sheet(h){$('sheet').innerHTML=h+'<br><button class="btn" onclick="document.getElementById(\'sheet\').style.display=\'none\'">닫기</button>';$('sheet').style.display='block'}
-function clauseSheet(r,c){sheet(`<div class="meta">${r.name}</div><h2>${c[0]}</h2><p>${c[1]}</p><p><span class="dot"></span>${c[2]}</p><p class="meta">설정 · 구현 · 증빙 · 시험 범위는 모델과 버전을 고정해 확인합니다.</p><button class="btn" onclick="ask('${r.name} ${c[0]}')">이 항목 문의</button>`)}
-function ask(t){tab('inq');$('msg').value=t+' 문의합니다.';$('sheet').style.display='none'}
-function render(){
- $('rings').innerHTML=D.regulations.map(r=>`<button class="ring" onclick="showReg('${r.id}')"><i>${r.short}</i>${r.name}</button>`).join('');
- $('chips').innerHTML=['선박','제약','제조','EU','X2','X3','대체검토'].map(c=>`<button class="chip" onclick="chip(this,'${c}')">${c}</button>`).join('');
- $('feed').innerHTML=`
- <div class="card dark" onclick="tab('prod')"><div class="big">X3</div><h3>marine · pro</h3><div class="meta">C# · .NET · OS3 · 7–21″</div></div>
- <div class="card" onclick="showReg('iec')"><div class="big">4-1 ML2</div><h3>IEC 62443 SDL 인증</h3><div class="meta">exida · BEI 2404164 C001</div></div>
- <div class="card" onclick="showReg('cra')"><div class="big">2027.12.11</div><h3>EU CRA 전면 적용</h3><div class="meta">보고의무 2026.09.11</div></div>
- <div class="card" onclick="tab('prod')"><div class="big">Siemens · LS</div><h3>대체 후보 찾기</h3><div class="meta">HMI · PLC 선택</div></div>
- <div class="card" onclick="showReg('class')"><div class="big">E27</div><h3>선급 형식승인</h3><div class="meta">기본 30 + 비신뢰망 11</div></div>
- <div class="card" onclick="showReg('cfr')"><div class="big">Part 11</div><h3>전자기록 · 전자서명</h3><div class="meta">감사추적 · 2요소 서명</div></div>`;
- $('regs').innerHTML=D.regulations.map(r=>`<div class="card" onclick="showReg('${r.id}')"><div class="meta">${r.date}</div><h3>${r.name}</h3><div class="meta">${r.desc}</div></div>`).join('');
- $('products').innerHTML=D.products.map(p=>`<div class="card"><h3>${p.name}</h3><div class="meta">${p.spec}</div><div>${p.sizes.map(s=>`<span class="pill">${s}″</span>`).join('')}</div><div>${p.tags.map(t=>`<span class="pill">${t}</span>`).join('')}</div></div>`).join('');
- fillModels();showReg('iec',false);
+function ask(t){tab('inq');$('msg').value=t;$('sheet').style.display='none'}
+function setCat(c){cat=c;$('segHmi').classList.toggle('on',c==='hmi');$('segPlc').classList.toggle('on',c==='plc');renderComp()}
+function compName(c){return (c.brand+' '+(c.model||c.name||'')).trim()}
+function renderComp(){
+ const q=$('cq').value.toLowerCase();
+ const list=(D.competitors[cat]||[]).filter(c=>!q||JSON.stringify(c).toLowerCase().includes(q));
+ $('compResults').innerHTML=list.length?list.map((c,i)=>`<div class="row" onclick="compDetail(${D.competitors[cat].indexOf(c)})"><span><b>${esc(compName(c))}</b><br><span class="meta">${esc(c.specs?.display||c.specs?.form_factor||c.category||cat.toUpperCase())}</span></span><span class="pill">${cat==='hmi'?'Beijer HMI':'Beijer PLC'}</span></div>`).join(''):'<p class="meta">검색 결과가 없습니다. 모델명을 문의에 남겨주세요.</p>';
 }
-function chip(el,c){document.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));el.classList.add('on');if(c==='대체검토'||c==='X2'||c==='X3')tab('prod');if(c==='선박')showReg('class');if(c==='제약')showReg('cfr');if(c==='EU')showReg('cra')}
-function showReg(id,go=true){if(go)tab('reg');const r=D.regulations.find(x=>x.id===id);
- $('clauses').innerHTML=`<h3>${r.name}</h3>`+r.clauses.map((c,i)=>`<div class="row" onclick="clauseSheet(D.regulations.find(x=>x.id==='${id}'),D.regulations.find(x=>x.id==='${id}').clauses[${i}])"><span><b>${c[0]}</b> ${c[1]}</span><span><span class="dot"></span>${c[2]}</span></div>`).join('')+
- (id==='iec'?`<p class="meta">자료 기준: F021 Rev.1 · X2 고객 대응 가이드 R07 · X2·X3 공통 대응표 R04 · IEC 62443-3-3 49개 항목 색인 · BV 기술교류 요약 (요약 반영, 원문 미복제)</p>`:'')}
-function fillModels(){const b=$('brand').value;$('model').innerHTML=D.competitors.filter(c=>c.brand===b).map(c=>`<option>${c.model}</option>`).join('')}
-$('brand').onchange=fillModels;
-function recommend(){const c=D.competitors.find(x=>x.brand===$('brand').value&&x.model===$('model').value);const marine=$('env').value==='선박';
- const hmi=marine?c.rec.replace('pro','marine'):c.rec;
- $('rec').innerHTML=`<h3>${hmi}</h3><p>PLC: <b>${c.plc}</b></p>
- <table><tr><th>비교</th><th>${c.brand} ${c.model}</th><th>Beijer 후보</th></tr>
- <tr><td>화면</td><td>${c.size}″급</td><td>${hmi}</td></tr>
- <tr><td>개발</td><td>기존 도구·프로젝트 변환 검토</td><td>iX Developer · C# · .NET · NuGet</td></tr>
- <tr><td>보안</td><td>모델별 인증 확인</td><td>4-1 ML2 SDL · X3 4-2 기반 설계 · OS3</td></tr>
- <tr><td>규정</td><td>적용 범위 확인</td><td>CRA · CFR Part 11 · 선급 대응 검토</td></tr></table>
- <p class="meta">컷아웃·전원·드라이버·태그·스크립트·프로토콜은 프로젝트 기준으로 확인합니다. 동등 성능을 보장하지 않습니다.</p>
- <button class="btn" onclick="ask('${c.brand} ${c.model} → ${hmi} / ${c.plc} 대체 검토')">이 후보로 문의</button>`}
+$('cq').oninput=renderComp;
+function compDetail(i){
+ const c=D.competitors[cat][i];
+ const recs=c.beijer_match||[];
+ sheet(`<div class="meta">${cat.toUpperCase()} 대체 검토</div><h2>${esc(compName(c))}</h2>
+ ${c.specs?`<details open><summary>기존 제품 사양</summary><table>${Object.entries(c.specs).map(([k,v])=>`<tr><th>${esc(k)}</th><td>${esc(typeof v==='object'?JSON.stringify(v):v)}</td></tr>`).join('')}</table></details>`:''}
+ <h3>${cat==='hmi'?'Beijer HMI 후보':'Beijer PLC 후보'}</h3>
+ ${recs.map(r=>`<div class="card" style="margin:10px 0"><h3>${esc(r.name||r.model||r.product||'')}</h3><p>${esc(r.reason||r.fit||'')}</p>${r.specs?`<table>${Object.entries(r.specs).map(([k,v])=>`<tr><th>${esc(k)}</th><td>${esc(typeof v==='object'?JSON.stringify(v):v)}</td></tr>`).join('')}</table>`:''}</div>`).join('')||'<p>후보 확인 필요</p>'}
+ ${c.differences?`<details open><summary>다른 점</summary><ul>${[].concat(c.differences).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}
+ ${c.check_items?`<details open><summary>확인 항목</summary><ul>${[].concat(c.check_items).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}
+ <button class="btn" onclick="ask('${esc(compName(c))} (${cat.toUpperCase()}) 대체 검토 문의합니다.')">이 제품으로 문의</button>`);
+}
+function render(){
+ $('note').textContent=D.note+' · 기준 '+D.updated;
+ $('regCards').innerHTML=D.regulations.map(r=>`<div class="card" onclick="showReg('${r.id}')"><div class="meta">${r.items.length}개 항목</div><h3>${esc(r.name)}</h3><div class="meta">${esc(r.desc).slice(0,90)}</div></div>`).join('');
+ $('regChips').innerHTML=D.regulations.map(r=>`<button class="chip" data-r="${r.id}" onclick="showReg('${r.id}')">${esc(r.name)}</button>`).join('');
+ $('statusChips').innerHTML=['',...Object.keys(LABEL)].map(s=>`<button class="chip" onclick="statusF='${s}';renderItems()">${s?LABEL[s]:'전체'}</button>`).join('');
+ renderComp();showReg(curReg,false);
+}
+function showReg(id,go=true){curReg=id;if(go)tab('reg');document.querySelectorAll('#regChips .chip').forEach(c=>c.classList.toggle('on',c.dataset.r===id));renderItems()}
+function itemStatus(x){if(x.response)return x.response;const b=x.beijer||{};return b.basic?'basic':b.config?'config':b.implementation?'implementation':b.operation?'operation':'unknown'}
+function renderItems(){
+ const r=D.regulations.find(x=>x.id===curReg);$('regTitle').textContent=r.name+' · '+r.items.length+'개';
+ const q=$('rq').value.toLowerCase();
+ const list=r.items.filter(x=>(!statusF||itemStatus(x)===statusF)&&(!q||JSON.stringify(x).toLowerCase().includes(q)));
+ $('items').innerHTML=list.map(x=>{const s=itemStatus(x);return `<div class="row" onclick="itemDetail('${x.id}')"><span><b>${esc(x.clause)}</b> ${esc(x.title)}<br><span class="meta">${esc(x.frName||x.sl||'')}</span></span><span><span class="dot ${s}"></span>${LABEL[s]}</span></div>`}).join('')||'<p class="meta">결과 없음</p>';
+}
+function itemDetail(id){
+ const r=D.regulations.find(x=>x.id===curReg),x=r.items.find(y=>y.id===id),b=x.beijer||{};
+ sheet(`<div class="meta">${esc(r.name)} ${esc(x.frName||'')} ${esc(x.sl||'')}</div><h2>${esc(x.clause)} ${esc(x.title)}</h2><p>${esc(x.intent)}</p>
+ ${x.applicability?`<p class="meta">적용: ${esc(x.applicability)}</p>`:''}
+ ${Object.keys(LABEL).map(k=>b[k]?`<details ${k===itemStatus(x)?'open':''}><summary><span class="dot ${k}"></span>${LABEL[k]}</summary><p>${esc(b[k])}</p></details>`:'').join('')}
+ ${x.evidence?`<details><summary>증빙</summary><p>${esc(x.evidence)}</p></details>`:''}
+ ${x.test?`<details><summary>시험</summary><p>${esc(x.test)}</p></details>`:''}
+ <button class="btn" onclick="ask('${esc(r.name)} ${esc(x.clause)} ${esc(x.title)} 문의합니다.')">이 항목 문의</button>`);
+}
 function inqText(){return `업체명: ${$('company').value}\n이름: ${$('name').value}\n회신 이메일: ${$('email').value}\n제품군: ${$('family').value} ${$('detail').value}\n관심 규정: ${$('interest').value}\n\n${$('msg').value}`}
 function sendMail(){location.href='mailto:Samuel.kim@beijerelectronics.com?subject='+encodeURIComponent('[Beijer Cyber] '+$('company').value+' 문의')+'&body='+encodeURIComponent(inqText())}
 function copyInq(){navigator.clipboard.writeText(inqText());alert('복사됐습니다')}
-$('q').oninput=e=>{const q=e.target.value.toLowerCase();if(!q)return;const r=D.regulations.find(r=>(r.name+r.clauses.flat().join(' ')).toLowerCase().includes(q));if(r)showReg(r.id);else tab('prod')};
 </script></body></html>
