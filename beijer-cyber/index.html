@@ -4,6 +4,9 @@ header{position:sticky;top:0;background:#fff;border-bottom:1px solid #e5e7eb;pad
 .wrap{max-width:1120px;margin:auto;padding:16px}section{display:none}section.on{display:block}
 .hero{background:#0b1220;color:#fff;border-radius:24px;padding:22px}.hero h1{margin:0 0 6px;font-size:28px}.hero p{margin:0;color:#cbd5e1}
 .search{width:100%;border:0;border-radius:999px;padding:16px 20px;font:inherit;font-size:17px;margin-top:16px}
+.combo{position:relative}.suggest{position:absolute;left:0;right:0;top:calc(100% + 8px);background:#fff;color:#101828;border-radius:20px;box-shadow:0 18px 50px #0005;overflow:auto;max-height:420px;z-index:30;display:none;text-align:left}
+.suggest.on{display:block}.sgroup{padding:12px 18px 4px;color:#667085;font-size:12px;font-weight:900;letter-spacing:.06em}.sitem{padding:13px 18px;cursor:pointer;display:flex;justify-content:space-between;gap:12px}.sitem:hover,.sitem.active{background:#eef4ff}.sitem small{color:#667085}
+.pick{display:grid;grid-template-columns:1fr 1.6fr;gap:8px;margin-top:10px}.pick select{margin:0;border:0;border-radius:999px;padding:13px 16px}@media(max-width:640px){.pick{grid-template-columns:1fr}}
 .seg{display:flex;background:#e8ecf3;border-radius:999px;padding:4px;margin:14px 0}.seg button{flex:1;border:0;background:none;padding:12px;border-radius:999px;font:inherit;font-weight:800;color:#475467}.seg button.on{background:#fff;color:#0b3b8f;box-shadow:0 2px 8px #0002}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.card{background:#fff;border:1px solid #e5e7eb;border-radius:20px;padding:18px;cursor:pointer}.card h3{margin:6px 0}.meta{color:#667085;font-size:13px;line-height:1.5}
 .pill{display:inline-block;background:#eef4ff;color:#0b3b8f;border-radius:999px;padding:6px 11px;margin:3px;font-size:13px;font-weight:700}
@@ -22,7 +25,9 @@ details{border-top:1px solid #eaecf0;padding:12px 0}summary{font-weight:800;curs
 <div class="wrap">
 <section id="home" class="on">
  <div class="hero"><h1>지금 쓰는 제품부터 찾으세요</h1><p>경쟁사 HMI는 Beijer HMI로, PLC는 Beijer PLC로만 매칭합니다.</p>
- <input class="search" id="cq" placeholder="예: TP1200, MTP1500, S7-1500, XGI, eXP2">
+ <div class="combo"><input class="search" id="cq" role="combobox" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list" autocomplete="off" placeholder="브랜드·모델 검색 · 오타도 괜찮아요 (예: 지멘스 TP1200)">
+ <div class="suggest" id="suggest" role="listbox"></div></div>
+ <div class="pick"><select id="brandSel" aria-label="브랜드 선택"><option value="">브랜드 전체</option></select><select id="modelSel" aria-label="모델 선택"><option value="">모델 선택</option></select></div>
  <div class="seg"><button id="segHmi" class="on" onclick="setCat('hmi')">HMI</button><button id="segPlc" onclick="setCat('plc')">PLC</button></div></div>
  <div id="compResults" style="margin-top:14px"></div>
  <h2>규정 체크리스트</h2><div class="grid" id="regCards"></div>
@@ -46,20 +51,70 @@ details{border-top:1px solid #eaecf0;padding:12px 0}summary{font-weight:800;curs
 let D,cat='hmi',curReg='iec42',statusF='';
 const $=id=>document.getElementById(id);
 const LABEL={basic:'기본기능',config:'설정',implementation:'추가구현',operation:'운용·절차',unknown:'확인필요'};
-fetch('data/site.json').then(r=>r.json()).then(d=>{D=d;render()});
+fetch('data/site.json?v=3').then(r=>r.json()).then(d=>{D=d;render()});
 function tab(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));window.scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function sheet(h){$('sheet').innerHTML=h+'<br><button class="btn" onclick="document.getElementById(\'sheet\').style.display=\'none\'">닫기</button>';$('sheet').style.display='block'}
 function ask(t){tab('inq');$('msg').value=t;$('sheet').style.display='none'}
-function setCat(c){cat=c;$('segHmi').classList.toggle('on',c==='hmi');$('segPlc').classList.toggle('on',c==='plc');renderComp()}
+
+function setCat(c){cat=c;$('segHmi').classList.toggle('on',c==='hmi');$('segPlc').classList.toggle('on',c==='plc');fillPickers();renderComp();showSuggest()}
 function compName(c){return (c.brand+' '+(c.model||c.name||'')).trim()}
-function renderComp(){
- const q=$('cq').value.toLowerCase();
- const list=(D.competitors[cat]||[]).filter(c=>!q||JSON.stringify(c).toLowerCase().includes(q));
- $('compResults').innerHTML=list.length?list.map((c,i)=>`<div class="row" onclick="compDetail(${D.competitors[cat].indexOf(c)})"><span><b>${esc(compName(c))}</b><br><span class="meta">${esc(c.specs?.display||c.specs?.form_factor||c.category||cat.toUpperCase())}</span></span><span class="pill">${cat==='hmi'?'Beijer HMI':'Beijer PLC'}</span></div>`).join(''):'<p class="meta">검색 결과가 없습니다. 모델명을 문의에 남겨주세요.</p>';
+const ALIAS={'지멘스':'siemens','시멘스':'siemens','엘에스':'ls electric','엘에스일렉트릭':'ls electric','산전':'ls electric','터치':'hmi','패널':'hmi'};
+function norm(x){x=String(x||'').toLowerCase();for(const[k,v]of Object.entries(ALIAS))x=x.split(k).join(v);return x.replace(/[^a-z0-9가-힣]/g,'')}
+function lev(a,b){if(Math.abs(a.length-b.length)>3)return 99;const d=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
+function score(c,q){
+ if(!q)return 1;
+ const fields=[c.brand,c.series,c.model,compName(c),c.type].map(norm),joined=fields.join(' ');
+ if(fields.some(f=>f===q))return 100;
+ if(fields.some(f=>f.startsWith(q)))return 90;
+ if(joined.includes(q))return 80;
+ // subsequence (빠진 글자)
+ let i=0;for(const ch of joined)if(ch===q[i])i++;if(i===q.length)return 60;
+ // typo: compare against model tokens / substrings
+ let best=99;for(const f of fields){best=Math.min(best,lev(q,f));for(let n=Math.max(3,q.length-2);n<=q.length+2;n++)for(let j=0;j+n<=f.length;j++)best=Math.min(best,lev(q,f.slice(j,j+n)))}
+ const tol=q.length<=4?1:q.length<=7?2:3;
+ return best<=tol?50-best*5:0;
 }
-$('cq').oninput=renderComp;
+function matched(){
+ const q=norm($('cq').value),brand=$('brandSel').value;
+ return (D.competitors[cat]||[]).map((c,i)=>({c,i,s:score(c,q)})).filter(x=>x.s>0&&(!brand||x.c.brand===brand)).sort((a,b)=>b.s-a.s);
+}
+function fillPickers(){
+ const list=D.competitors[cat]||[],brands=[...new Set(list.map(c=>c.brand))],cur=$('brandSel').value;
+ $('brandSel').innerHTML='<option value="">브랜드 전체</option>'+brands.map(b=>`<option ${b===cur?'selected':''}>${esc(b)}</option>`).join('');
+ const brand=$('brandSel').value;
+ $('modelSel').innerHTML='<option value="">모델 선택</option>'+list.map((c,i)=>({c,i})).filter(x=>!brand||x.c.brand===brand).map(x=>`<option value="${x.i}">${esc(compName(x.c))}</option>`).join('');
+}
+let active=-1;
+function showSuggest(){
+ const q=$('cq').value.trim(),m=matched().slice(0,12),box=$('suggest');
+ if(document.activeElement!==$('cq')){box.classList.remove('on');return}
+ active=-1;
+ let last='',html='';
+ for(const{x}of[]){}
+ m.forEach((x,idx)=>{const g=x.c.brand+' · '+(x.c.series||cat.toUpperCase());if(g!==last){html+=`<div class="sgroup">${esc(g)}</div>`;last=g}
+  html+=`<div class="sitem" role="option" data-i="${x.i}" onmousedown="pickComp(${x.i})"><span><b>${esc(compName(x.c))}</b></span><small>${cat==='hmi'?'Beijer HMI':'Beijer PLC'}</small></div>`});
+ box.innerHTML=html||'<div class="sitem"><span>가까운 모델이 없어요</span><small>브랜드부터 골라보세요</small></div>';
+ box.classList.add('on');$('cq').setAttribute('aria-expanded','true');
+}
+function hideSuggest(){$('suggest').classList.remove('on');$('cq').setAttribute('aria-expanded','false')}
+function pickComp(i){const c=D.competitors[cat][i];$('cq').value=compName(c);$('brandSel').value=c.brand;fillPickers();$('modelSel').value=i;hideSuggest();renderComp();compDetail(i)}
+function renderComp(){
+ const m=matched();
+ $('compResults').innerHTML=m.length?m.map(x=>`<div class="row" onclick="compDetail(${x.i})"><span><b>${esc(compName(x.c))}</b><br><span class="meta">${esc(x.c.series||'')} · ${esc(x.c.specs?.display||x.c.specs?.form_factor||cat.toUpperCase())}</span></span><span class="pill">${cat==='hmi'?'Beijer HMI':'Beijer PLC'}</span></div>`).join(''):'<p class="meta">가까운 모델이 없습니다. 브랜드·모델을 골라보거나 문의에 남겨주세요.</p>';
+}
+$('cq').addEventListener('input',()=>{renderComp();showSuggest()});
+$('cq').addEventListener('focus',showSuggest);
+$('cq').addEventListener('blur',()=>setTimeout(hideSuggest,150));
+$('cq').addEventListener('keydown',e=>{
+ const items=[...document.querySelectorAll('.sitem[data-i]')];
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();active=Math.max(0,Math.min(items.length-1,active+(e.key==='ArrowDown'?1:-1)));items.forEach((el,j)=>el.classList.toggle('active',j===active));items[active]?.scrollIntoView({block:'nearest'})}
+ else if(e.key==='Enter'&&items[active])pickComp(+items[active].dataset.i);
+ else if(e.key==='Escape')hideSuggest();
+});
+$('brandSel').addEventListener('change',()=>{fillPickers();renderComp();showSuggest()});
+$('modelSel').addEventListener('change',e=>{if(e.target.value!=='')pickComp(+e.target.value)});
 function compDetail(i){
  const c=D.competitors[cat][i];
  const recs=c.beijer_match||[];
@@ -76,7 +131,7 @@ function render(){
  $('regCards').innerHTML=D.regulations.map(r=>`<div class="card" onclick="showReg('${r.id}')"><div class="meta">${r.items.length}개 항목</div><h3>${esc(r.name)}</h3><div class="meta">${esc(r.desc).slice(0,90)}</div></div>`).join('');
  $('regChips').innerHTML=D.regulations.map(r=>`<button class="chip" data-r="${r.id}" onclick="showReg('${r.id}')">${esc(r.name)}</button>`).join('');
  $('statusChips').innerHTML=['',...Object.keys(LABEL)].map(s=>`<button class="chip" onclick="statusF='${s}';renderItems()">${s?LABEL[s]:'전체'}</button>`).join('');
- renderComp();showReg(curReg,false);
+ fillPickers();renderComp();showReg(curReg,false);
 }
 function showReg(id,go=true){curReg=id;if(go)tab('reg');document.querySelectorAll('#regChips .chip').forEach(c=>c.classList.toggle('on',c.dataset.r===id));renderItems()}
 function itemStatus(x){if(x.response)return x.response;const b=x.beijer||{};return b.basic?'basic':b.config?'config':b.implementation?'implementation':b.operation?'operation':'unknown'}
