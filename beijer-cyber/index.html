@@ -24,8 +24,8 @@ details{border-top:1px solid #eaecf0;padding:12px 0}summary{font-weight:800;curs
 <header><div class="logo">BEIJER <span>CYBER</span></div></header>
 <div class="wrap">
 <section id="home" class="on">
- <div class="hero"><h1>지금 쓰는 제품부터 찾으세요</h1><p>경쟁사 HMI는 Beijer HMI로, PLC는 Beijer PLC로만 매칭합니다.</p>
- <div class="combo"><input class="search" id="cq" role="combobox" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list" autocomplete="off" placeholder="브랜드·모델 검색 · 오타도 괜찮아요 (예: 지멘스 TP1200)">
+ <div class="hero"><h1>제품 찾기</h1>
+ <div class="combo"><input class="search" id="cq" role="combobox" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list" autocomplete="off" placeholder="브랜드 · 모델">
  <div class="suggest" id="suggest" role="listbox"></div></div>
  <div class="pick"><select id="brandSel" aria-label="브랜드 선택"><option value="">브랜드 전체</option></select><select id="modelSel" aria-label="모델 선택"><option value="">모델 선택</option></select></div>
  <div class="seg"><button id="segHmi" class="on" onclick="setCat('hmi')">HMI</button><button id="segPlc" onclick="setCat('plc')">PLC</button></div></div>
@@ -51,7 +51,7 @@ details{border-top:1px solid #eaecf0;padding:12px 0}summary{font-weight:800;curs
 let D,cat='hmi',curReg='iec42',statusF='';
 const $=id=>document.getElementById(id);
 const LABEL={basic:'기본기능',config:'설정',implementation:'추가구현',operation:'운용·절차',unknown:'확인필요'};
-fetch('data/site.json?v=3').then(r=>r.json()).then(d=>{D=d;render()});
+fetch('data/site.json?v=4').then(r=>r.json()).then(d=>{D=d;render()});
 function tab(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));window.scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -95,14 +95,14 @@ function showSuggest(){
  for(const{x}of[]){}
  m.forEach((x,idx)=>{const g=x.c.brand+' · '+(x.c.series||cat.toUpperCase());if(g!==last){html+=`<div class="sgroup">${esc(g)}</div>`;last=g}
   html+=`<div class="sitem" role="option" data-i="${x.i}" onmousedown="pickComp(${x.i})"><span><b>${esc(compName(x.c))}</b></span><small>${cat==='hmi'?'Beijer HMI':'Beijer PLC'}</small></div>`});
- box.innerHTML=html||'<div class="sitem"><span>가까운 모델이 없어요</span><small>브랜드부터 골라보세요</small></div>';
+ box.innerHTML=html||'<div class="sitem"><span>결과 없음</span></div>';
  box.classList.add('on');$('cq').setAttribute('aria-expanded','true');
 }
 function hideSuggest(){$('suggest').classList.remove('on');$('cq').setAttribute('aria-expanded','false')}
 function pickComp(i){const c=D.competitors[cat][i];$('cq').value=compName(c);$('brandSel').value=c.brand;fillPickers();$('modelSel').value=i;hideSuggest();renderComp();compDetail(i)}
 function renderComp(){
  const m=matched();
- $('compResults').innerHTML=m.length?m.map(x=>`<div class="row" onclick="compDetail(${x.i})"><span><b>${esc(compName(x.c))}</b><br><span class="meta">${esc(x.c.series||'')} · ${esc(x.c.specs?.display||x.c.specs?.form_factor||cat.toUpperCase())}</span></span><span class="pill">${cat==='hmi'?'Beijer HMI':'Beijer PLC'}</span></div>`).join(''):'<p class="meta">가까운 모델이 없습니다. 브랜드·모델을 골라보거나 문의에 남겨주세요.</p>';
+ $('compResults').innerHTML=m.length?m.map(x=>`<div class="row" onclick="compDetail(${x.i})"><span><b>${esc(compName(x.c))}</b><br><span class="meta">${esc(x.c.series||'')} · ${esc(x.c.specs?.display||x.c.specs?.form_factor||cat.toUpperCase())}</span></span><span class="pill">${cat==='hmi'?'Beijer HMI':'Beijer PLC'}</span></div>`).join(''):'<p class="meta">결과 없음</p>';
 }
 $('cq').addEventListener('input',()=>{renderComp();showSuggest()});
 $('cq').addEventListener('focus',showSuggest);
