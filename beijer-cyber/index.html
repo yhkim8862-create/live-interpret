@@ -146,6 +146,7 @@ function itemDetail(id){
  sheet(`<div class="meta">${esc(r.name)} ${esc(x.frName||'')} ${esc(x.sl||'')}</div><h2>${esc(x.clause)} ${esc(x.title)}</h2><p>${esc(x.intent)}</p>
  ${x.applicability?`<p class="meta">적용: ${esc(x.applicability)}</p>`:''}
  ${Object.keys(LABEL).map(k=>b[k]?`<details ${k===itemStatus(x)?'open':''}><summary><span class="dot ${k}"></span>${LABEL[k]}</summary><p>${esc(b[k])}</p></details>`:'').join('')}
+ ${(x.fieldNotes||[]).map(n=>`<details open><summary>${esc(n.actor||'현장 코멘트')} · ${esc(n.date||'')}</summary><p><b>코멘트</b><br>${esc(n.comment)}</p><p><b>대응 논리</b><br>${esc(n.logic)}</p><p><b>증빙</b><br>${esc(n.evidence)}</p><p class="meta">${esc(n.status||'')}</p></details>`).join('')}
  ${x.evidence?`<details><summary>증빙</summary><p>${esc(x.evidence)}</p></details>`:''}
  ${x.test?`<details><summary>시험</summary><p>${esc(x.test)}</p></details>`:''}
  <button class="btn" onclick="ask('${esc(r.name)} ${esc(x.clause)} ${esc(x.title)} 문의합니다.')">이 항목 문의</button>`);

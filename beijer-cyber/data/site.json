@@ -1564,6 +1564,17 @@
       "https://www.beijerelectronics.com/docs/iX-251-Reference/en/security-management.html",
       "https://www.beijerelectronics.de/de-DE/industries--applications/White___papers/Boost___security",
       "~/memory/topics/cybersecurity.md"
+     ],
+     "fieldNotes": [
+      {
+       "date": "2026-12-23",
+       "sourceType": "기술지원 대응",
+       "actor": "고객 문의",
+       "comment": "HMI에서 네트워크 이상 트래픽·DoS 상황을 감지하고 확인할 수 있는가",
+       "logic": "탐지와 차단을 분리한다. X2 프로젝트 추가구현으로 ICMP·UDP 등 이상 트래픽을 감지해 알람·기록으로 남기고, 정상 트래픽에서는 오탐이 없는지, 공격 중단 후 제어·표시 기능이 복귀하는지 함께 확인한다. HMI 단독 차단 성능으로 표현하지 않는다.",
+       "evidence": "정상/이상 트래픽 조건, 감지·복귀 시점, 오탐 여부, 기록 범위, HMI 자원 사용과 제어 기능 상태. 테스트용 프로젝트와 실제 적용 프로젝트를 분리해 보관한다.",
+       "status": "추가구현으로 대응한 사례. 선급 수락·인증 범위와는 분리"
+      }
      ]
     },
     {
@@ -3101,6 +3112,17 @@
       "https://www.beijerelectronics.com/docs/iX-251-Reference/en/security-management.html",
       "https://www.beijerelectronics.de/de-DE/industries--applications/White___papers/Boost___security",
       "~/memory/topics/cybersecurity.md"
+     ],
+     "fieldNotes": [
+      {
+       "date": "2026-12-23",
+       "sourceType": "기술지원 대응",
+       "actor": "고객 문의",
+       "comment": "HMI에서 네트워크 이상 트래픽·DoS 상황을 감지하고 확인할 수 있는가",
+       "logic": "탐지와 차단을 분리한다. X2 프로젝트 추가구현으로 ICMP·UDP 등 이상 트래픽을 감지해 알람·기록으로 남기고, 정상 트래픽에서는 오탐이 없는지, 공격 중단 후 제어·표시 기능이 복귀하는지 함께 확인한다. HMI 단독 차단 성능으로 표현하지 않는다.",
+       "evidence": "정상/이상 트래픽 조건, 감지·복귀 시점, 오탐 여부, 기록 범위, HMI 자원 사용과 제어 기능 상태. 테스트용 프로젝트와 실제 적용 프로젝트를 분리해 보관한다.",
+       "status": "추가구현으로 대응한 사례. 선급 수락·인증 범위와는 분리"
+      }
      ]
     },
     {
@@ -3942,6 +3964,17 @@
       "eurlex-cra",
       "beijer-cybersecurity",
       "memory-cybersecurity"
+     ],
+     "fieldNotes": [
+      {
+       "date": "2026-12-23",
+       "sourceType": "기술지원 대응",
+       "actor": "고객 문의",
+       "comment": "HMI에서 네트워크 이상 트래픽·DoS 상황을 감지하고 확인할 수 있는가",
+       "logic": "탐지와 차단을 분리한다. X2 프로젝트 추가구현으로 ICMP·UDP 등 이상 트래픽을 감지해 알람·기록으로 남기고, 정상 트래픽에서는 오탐이 없는지, 공격 중단 후 제어·표시 기능이 복귀하는지 함께 확인한다. HMI 단독 차단 성능으로 표현하지 않는다.",
+       "evidence": "정상/이상 트래픽 조건, 감지·복귀 시점, 오탐 여부, 기록 범위, HMI 자원 사용과 제어 기능 상태. 테스트용 프로젝트와 실제 적용 프로젝트를 분리해 보관한다.",
+       "status": "추가구현으로 대응한 사례. 선급 수락·인증 범위와는 분리"
+      }
      ]
     },
     {
@@ -4806,6 +4839,17 @@
       "beijer-dnv-sp1-guidelines",
       "beijer-os3-rn",
       "memory-cybersecurity"
+     ],
+     "fieldNotes": [
+      {
+       "date": "2026-12-23",
+       "sourceType": "기술지원 대응",
+       "actor": "고객 문의",
+       "comment": "HMI에서 네트워크 이상 트래픽·DoS 상황을 감지하고 확인할 수 있는가",
+       "logic": "탐지와 차단을 분리한다. X2 프로젝트 추가구현으로 ICMP·UDP 등 이상 트래픽을 감지해 알람·기록으로 남기고, 정상 트래픽에서는 오탐이 없는지, 공격 중단 후 제어·표시 기능이 복귀하는지 함께 확인한다. HMI 단독 차단 성능으로 표현하지 않는다.",
+       "evidence": "정상/이상 트래픽 조건, 감지·복귀 시점, 오탐 여부, 기록 범위, HMI 자원 사용과 제어 기능 상태. 테스트용 프로젝트와 실제 적용 프로젝트를 분리해 보관한다.",
+       "status": "추가구현으로 대응한 사례. 선급 수락·인증 범위와는 분리"
+      }
      ]
     },
     {
